@@ -1,0 +1,466 @@
+import { useEffect, useState } from "react";
+import type { BoardMark, PlayerDto, PointDto, StoneDto } from "@/engine/types";
+
+const BOARD_SIZE = 15;
+const CELL = 40;
+const VIEW_SIZE = CELL * (BOARD_SIZE + 1);
+const LINE_SCALE = 0.85;
+const DOT_RADIUS = CELL * 0.12;
+const STAR_POINTS: [number, number][] = [
+  [3, 3],
+  [3, 11],
+  [11, 3],
+  [11, 11],
+  [7, 7],
+];
+
+export interface BoardViewProps {
+  stones: StoneDto[];
+  lastMove: PointDto | null;
+  showNumbers: boolean;
+  forbiddens: PointDto[];
+  line: PointDto[];
+  lineFirst: PlayerDto;
+  lineStart: number;
+  highlightFirst: boolean;
+  marks: BoardMark[];
+  hoverStone: PlayerDto | null;
+  /** A point to point out (a hovered candidate), with the stone that would go there. */
+  focus: { point: PointDto; player: PlayerDto } | null;
+  onPlay: (p: PointDto) => void;
+  /** The point under the cursor, as it changes (`null` off the board). */
+  onHoverPoint?: (p: PointDto | null) => void;
+}
+
+function posX(x: number): number {
+  return CELL + x * CELL;
+}
+
+function posY(y: number): number {
+  return CELL + (BOARD_SIZE - 1 - y) * CELL;
+}
+
+function samePoint(a: PointDto | null, b: PointDto): boolean {
+  return a !== null && a.x === b.x && a.y === b.y;
+}
+
+export function BoardView({
+  stones,
+  lastMove,
+  showNumbers,
+  forbiddens,
+  line,
+  lineFirst,
+  lineStart,
+  highlightFirst,
+  marks,
+  hoverStone,
+  focus,
+  onPlay,
+  onHoverPoint,
+}: BoardViewProps) {
+  const [hovered, setHovered] = useState<PointDto | null>(null);
+
+  useEffect(() => {
+    onHoverPoint?.(hovered);
+    // `hovered` is a new object on every move: report only a new point.
+  }, [hovered?.x, hovered?.y, onHoverPoint]);
+
+  const occupied = new Set(stones.map((s) => `${s.point.x},${s.point.y}`));
+  const stoneRadius = CELL * 0.455;
+  const lineRadius = stoneRadius * LINE_SCALE;
+
+  const handlePointer = (e: React.MouseEvent<SVGSVGElement>): PointDto | null => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const svgX = ((e.clientX - rect.left) / rect.width) * VIEW_SIZE;
+    const svgY = ((e.clientY - rect.top) / rect.height) * VIEW_SIZE;
+    const x = Math.round((svgX - CELL) / CELL);
+    const y = Math.round(BOARD_SIZE - 1 - (svgY - CELL) / CELL);
+    if (x >= 0 && x < BOARD_SIZE && y >= 0 && y < BOARD_SIZE) {
+      return { x, y };
+    }
+    return null;
+  };
+
+  return (
+    <div className="relative aspect-square w-full select-none overflow-hidden rounded-lg border border-amber-900/25 shadow-sm">
+      <svg
+        viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
+        className="block h-full w-full cursor-pointer touch-manipulation"
+        onMouseMove={(e) => setHovered(handlePointer(e))}
+        onMouseLeave={() => setHovered(null)}
+        onClick={(e) => {
+          const pt = handlePointer(e);
+          if (pt) onPlay(pt);
+        }}
+        role="img"
+        aria-label="15 by 15 Renju board"
+      >
+        <defs>
+          <linearGradient id="board-wood" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#e2bc6b" />
+            <stop offset="50%" stopColor="#dcb35c" />
+            <stop offset="100%" stopColor="#d2a54c" />
+          </linearGradient>
+          <radialGradient id="stone-black" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#3a3a3a" />
+            <stop offset="45%" stopColor="#171717" />
+            <stop offset="100%" stopColor="#080808" />
+          </radialGradient>
+          <radialGradient id="stone-white" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="70%" stopColor="#f2f1ec" />
+            <stop offset="100%" stopColor="#d8d5cc" />
+          </radialGradient>
+          <filter id="stone-shadow" x="-15%" y="-15%" width="135%" height="135%">
+            <feDropShadow
+              dx="0.8"
+              dy="1.4"
+              stdDeviation="1.2"
+              floodColor="#2a1d08"
+              floodOpacity="0.35"
+            />
+          </filter>
+        </defs>
+
+        {/* Board surface */}
+        <rect x={0} y={0} width={VIEW_SIZE} height={VIEW_SIZE} fill="url(#board-wood)" />
+
+        {/* Grid lines */}
+        <g stroke="#4a3714" strokeWidth={1.15} strokeOpacity={0.85}>
+          {Array.from({ length: BOARD_SIZE }, (_, i) => (
+            <g key={i}>
+              <line
+                x1={posX(i)}
+                y1={posY(0)}
+                x2={posX(i)}
+                y2={posY(BOARD_SIZE - 1)}
+              />
+              <line
+                x1={posX(0)}
+                y1={posY(i)}
+                x2={posX(BOARD_SIZE - 1)}
+                y2={posY(i)}
+              />
+            </g>
+          ))}
+        </g>
+
+        {/* Star points */}
+        <g fill="#4a3714">
+          {STAR_POINTS.map(([sx, sy]) => (
+            <circle
+              key={`${sx}-${sy}`}
+              cx={posX(sx)}
+              cy={posY(sy)}
+              r={CELL * 0.09}
+            />
+          ))}
+        </g>
+
+        {/* Coordinates */}
+        <g
+          fill="#4a3714"
+          fontSize={CELL * 0.36}
+          fontWeight={500}
+          textAnchor="middle"
+          dominantBaseline="central"
+          opacity={0.85}
+        >
+          {Array.from({ length: BOARD_SIZE }, (_, i) => (
+            <g key={i}>
+              <text x={posX(i)} y={VIEW_SIZE - CELL * 0.42}>
+                {String.fromCharCode(65 + i)}
+              </text>
+              <text x={CELL * 0.44} y={posY(i)}>
+                {i + 1}
+              </text>
+            </g>
+          ))}
+        </g>
+
+        {/* Halos: last move, PV first move, and mark strength halos */}
+        {lastMove && (
+          <circle
+            cx={posX(lastMove.x)}
+            cy={posY(lastMove.y)}
+            r={CELL * 0.5}
+            fill="rgba(255, 176, 96, 0.75)"
+          />
+        )}
+        {highlightFirst && line.length > 0 && (
+          <circle
+            cx={posX(line[0].x)}
+            cy={posY(line[0].y)}
+            r={CELL * 0.5 * LINE_SCALE}
+            fill="rgba(192, 152, 240, 0.9)"
+          />
+        )}
+        {marks.map((m) => {
+          if (m.strength === null) return null;
+          const alpha = 0.3 + 0.7 * m.strength;
+          const fill =
+            m.player === "black"
+              ? `rgba(96, 168, 255, ${alpha.toFixed(3)})`
+              : `rgba(96, 208, 128, ${alpha.toFixed(3)})`;
+          const r = m.dot ? DOT_RADIUS : CELL * 0.5 * m.size;
+          return (
+            <circle
+              key={`halo-${m.point.x}-${m.point.y}`}
+              cx={posX(m.point.x)}
+              cy={posY(m.point.y)}
+              r={r}
+              fill={fill}
+            />
+          );
+        })}
+
+        {/* Placed stones */}
+        <g filter="url(#stone-shadow)">
+          {stones.map((s) => {
+            const cx = posX(s.point.x);
+            const cy = posY(s.point.y);
+            const isBlack = s.player === "black";
+            return (
+              <g key={`${s.point.x}-${s.point.y}`}>
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={stoneRadius}
+                  fill={isBlack ? "url(#stone-black)" : "url(#stone-white)"}
+                  stroke={isBlack ? "#050505" : "#2b2b2b"}
+                  strokeWidth={isBlack ? 0.6 : 1.1}
+                />
+                {showNumbers && (
+                  <text
+                    x={cx}
+                    y={cy}
+                    fill={isBlack ? "#f8f8f8" : "#141414"}
+                    fontSize={s.moveNumber >= 100 ? CELL * 0.33 : CELL * 0.4}
+                    fontWeight={600}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                  >
+                    {s.moveNumber}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+
+        {/* Last move ring / centre dot */}
+        {lastMove && (
+          <g pointerEvents="none">
+            <circle
+              cx={posX(lastMove.x)}
+              cy={posY(lastMove.y)}
+              r={stoneRadius + CELL * 0.04}
+              fill="none"
+              stroke="#ffb060"
+              strokeWidth={CELL * 0.08}
+            />
+            {!showNumbers && (
+              <circle
+                cx={posX(lastMove.x)}
+                cy={posY(lastMove.y)}
+                r={stoneRadius * 0.28}
+                fill="#e03030"
+              />
+            )}
+          </g>
+        )}
+
+        {/* Black forbidden marks */}
+        {forbiddens.length > 0 && (
+          <g stroke="#e03030" strokeWidth={2.2} strokeLinecap="round" pointerEvents="none">
+            {forbiddens.map((p) => {
+              const cx = posX(p.x);
+              const cy = posY(p.y);
+              const d = CELL * 0.2;
+              return (
+                <g key={`f-${p.x}-${p.y}`}>
+                  <line x1={cx - d} y1={cy - d} x2={cx + d} y2={cy + d} />
+                  <line x1={cx - d} y1={cy + d} x2={cx + d} y2={cy - d} />
+                </g>
+              );
+            })}
+          </g>
+        )}
+
+        {/* Line overlay (PV / Mate / Threat) */}
+        <g pointerEvents="none">
+          {line.map((p, idx) => {
+            const player: PlayerDto =
+              idx % 2 === 0
+                ? lineFirst
+                : lineFirst === "black"
+                  ? "white"
+                  : "black";
+            const isBlack = player === "black";
+            const cx = posX(p.x);
+            const cy = posY(p.y);
+            const num = lineStart + idx;
+            return (
+              <g key={`line-${idx}-${p.x}-${p.y}`}>
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={lineRadius}
+                  fill={isBlack ? "rgba(16, 16, 16, 0.62)" : "rgba(248, 248, 248, 0.72)"}
+                  stroke={isBlack ? "rgba(16, 16, 16, 0.75)" : "rgba(24, 24, 24, 0.65)"}
+                  strokeWidth={1}
+                />
+                <text
+                  x={cx}
+                  y={cy}
+                  fill={isBlack ? "#ffffff" : "#111111"}
+                  fontSize={CELL * 0.38}
+                  fontWeight={600}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                >
+                  {num}
+                </text>
+              </g>
+            );
+          })}
+        </g>
+
+        {/* Evaluation / candidate marks */}
+        <g pointerEvents="none">
+          {marks.map((m) => {
+            const cx = posX(m.point.x);
+            const cy = posY(m.point.y);
+            const base =
+              m.strength === null ? 0.47 : (40 + 110 * m.strength) / 255;
+            // A dot is small: drawn darker to stay visible.
+            const alpha = m.dot ? base + 0.25 : base;
+            const isBlack = m.player === "black";
+            const fill = isBlack
+              ? `rgba(16, 16, 16, ${alpha.toFixed(3)})`
+              : `rgba(248, 248, 248, ${alpha.toFixed(3)})`;
+            if (m.dot) {
+              return (
+                <circle
+                  key={`mark-${m.point.x}-${m.point.y}`}
+                  cx={cx}
+                  cy={cy}
+                  r={DOT_RADIUS}
+                  fill={fill}
+                />
+              );
+            }
+            const r = stoneRadius * m.size;
+            const textColor = isBlack ? "#ffffff" : "#101010";
+            // A rate ("1.2", "≤12.3") in the size of "12.3"; a short label
+            // (a candidate's number) larger.
+            const mainSize =
+              m.text.length > 3 || m.text.includes(".")
+                ? CELL * 0.29
+                : CELL * 0.39;
+            return (
+              <g key={`mark-${m.point.x}-${m.point.y}`}>
+                <circle
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  fill={fill}
+                  stroke={isBlack ? "none" : `rgba(16, 16, 16, ${alpha.toFixed(3)})`}
+                  strokeWidth={1}
+                />
+                {m.sub ? (
+                  <>
+                    <text
+                      x={cx}
+                      y={cy - CELL * 0.1}
+                      fill={textColor}
+                      fontSize={mainSize}
+                      fontWeight={600}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {m.text}
+                    </text>
+                    <text
+                      x={cx}
+                      y={cy + CELL * 0.21}
+                      fill={textColor}
+                      fontSize={CELL * 0.23}
+                      fontWeight={500}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {m.sub}
+                    </text>
+                  </>
+                ) : (
+                  <text
+                    x={cx}
+                    y={cy}
+                    fill={textColor}
+                    fontSize={mainSize}
+                    fontWeight={600}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                  >
+                    {m.text}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </g>
+
+        {/* Hover ghost stone */}
+        {hoverStone &&
+          hovered &&
+          !occupied.has(`${hovered.x},${hovered.y}`) &&
+          !samePoint(lastMove, hovered) && (
+            <circle
+              cx={posX(hovered.x)}
+              cy={posY(hovered.y)}
+              r={stoneRadius}
+              fill={
+                hoverStone === "black"
+                  ? "rgba(16, 16, 16, 0.35)"
+                  : "rgba(248, 248, 248, 0.45)"
+              }
+              stroke={
+                hoverStone === "black"
+                  ? "rgba(16, 16, 16, 0.4)"
+                  : "rgba(32, 32, 32, 0.4)"
+              }
+              strokeWidth={1}
+              pointerEvents="none"
+            />
+          )}
+
+        {/* Focused point: a ghost stone in a ring */}
+        {focus && (
+          <g pointerEvents="none">
+            <circle
+              cx={posX(focus.point.x)}
+              cy={posY(focus.point.y)}
+              r={stoneRadius}
+              fill={
+                focus.player === "black"
+                  ? "rgba(16, 16, 16, 0.55)"
+                  : "rgba(248, 248, 248, 0.7)"
+              }
+            />
+            <circle
+              cx={posX(focus.point.x)}
+              cy={posY(focus.point.y)}
+              r={stoneRadius + 3}
+              fill="none"
+              stroke="#2563eb"
+              strokeWidth={3}
+            />
+          </g>
+        )}
+      </svg>
+    </div>
+  );
+}

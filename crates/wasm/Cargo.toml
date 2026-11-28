@@ -1,0 +1,18 @@
+[package]
+name = "quintet-ai-wasm"
+description = "WebAssembly bindings of the GUI's own logic (rules, records, quintet calls) for the browser Web Workers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+js-sys = "0.3"
+quintet.workspace = true
+quintet-ai-app-core.workspace = true
+quintet-ai-protocol.workspace = true
+serde_json = "1.0"
+wasm-bindgen = "0.2"

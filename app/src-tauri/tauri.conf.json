@@ -1,0 +1,35 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "quintet-ai",
+  "version": "0.1.0",
+  "identifier": "com.renju-note.quintet-ai",
+  "build": {
+    "beforeDevCommand": "pnpm fetch-engine && pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm fetch-engine && pnpm build:tauri-frontend",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "quintet-ai",
+        "width": 1280,
+        "height": 720,
+        "resizable": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/icon.png"
+    ],
+    "externalBin": [
+      "binaries/quintet-ai-engine"
+    ]
+  }
+}

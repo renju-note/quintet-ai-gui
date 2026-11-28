@@ -1,0 +1,51 @@
+import type {
+  EngineKind,
+  EngineParamDto,
+  ParamOverrides,
+  EngineReportDto,
+  GameSnapshotDto,
+  MateQueryDto,
+  PointDto,
+  PresetDto,
+  RecordDto,
+  StartupArgsDto,
+} from "./types";
+
+export interface SearchParams {
+  moves: PointDto[];
+  engineKind: EngineKind;
+  externalCommand?: string;
+  params: ParamOverrides;
+  maxNodes: number;
+  timeMs: number | null;
+}
+
+export interface MateParams {
+  moves: PointDto[];
+  query: MateQueryDto;
+}
+
+export interface EngineClient {
+  readonly isNative: boolean;
+  getStartupArgs(): Promise<StartupArgsDto>;
+  listPresets(): Promise<PresetDto[]>;
+  listEngineParams(): Promise<EngineParamDto[]>;
+  parseRecords(text: string): Promise<RecordDto[]>;
+  formatMoves(moves: PointDto[]): Promise<string>;
+  gameSnapshot(allMoves: PointDto[], ply: number): Promise<GameSnapshotDto>;
+  playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto>;
+  openFile?(path: string): Promise<string>;
+  saveFile?(path: string, moves: PointDto[]): Promise<number>;
+  /** Asks for an external engine's executable with the system's file
+   * dialog; `null` when cancelled. Only on the desktop app. */
+  pickEngineFile?: () => Promise<string | null>;
+  startSearch(
+    params: SearchParams,
+    onReport: (report: EngineReportDto) => void,
+  ): Promise<number>;
+  startMate(
+    params: MateParams,
+    onReport: (report: EngineReportDto) => void,
+  ): Promise<number>;
+  stopSearch(): Promise<void>;
+}

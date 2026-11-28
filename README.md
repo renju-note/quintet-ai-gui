@@ -1,9 +1,60 @@
 # quintet-ai GUI
 
-A desktop and browser GUI for quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet).
+A desktop and browser GUI for quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet). Play against the engine or analyse any position: the root's mate search, the candidate moves and each iteration's value and principal variation are drawn on the board. The Mate tab calls quintet's VCF / VCT solver on the position directly.
 
-The GUI's source will be published here; the engine is included as prebuilt binaries from this repository's Releases.
+The GUI's source is here. The engine comes as prebuilt binaries from this repository's Releases (`engine-vX.Y.Z`), pinned by [`engine.lock.json`](engine.lock.json): the builds below download it, so anyone who can read this repository can build the GUI.
+
+## How it fits together
+
+- **Frontend** (`app/`): React + Vite + Tailwind CSS + shadcn/ui.
+- **Desktop** (`app/src-tauri`): Tauri v2. The engine is bundled as a sidecar executable and driven over the [piskvork](https://plastovicka.github.io/protocl2en.htm) protocol, like any external engine (Rapfi, KataGomo, ...), which you can also pick in Settings.
+- **Browser**: two WebAssembly modules in Web Workers, the GUI's own (`crates/wasm`) and the engine's.
+- **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
+- **`crates/app-core`**: the game, records and quintet calls the frontend uses.
+
+## Building
+
+Needs Rust stable, Node.js 22 and pnpm. From the repository root:
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install wasm-bindgen-cli --version 0.2.128 --locked   # the version in Cargo.lock
+pnpm --dir app install
+scripts/build-wasm.sh          # the GUI's WebAssembly module (wasm-opt from binaryen is used if present)
+```
+
+Desktop (the engine is fetched before each run or build):
+
+```sh
+pnpm --dir app tauri dev       # add --release for full speed
+pnpm --dir app tauri build
+```
+
+On Linux, Tauri also needs `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev` and `librsvg2-dev`.
+
+Browser:
+
+```sh
+node scripts/fetch-engine.mjs --wasm-only
+pnpm --dir app dev             # http://localhost:1420
+pnpm --dir app build           # static site in app/dist
+```
+
+`scripts/fetch-engine.mjs` downloads the locked engine, checks its sha256 and puts it in `app/src-tauri/binaries/` and `app/src/engine-pkg/`. Set `QUINTET_AI_ENGINE=FILE` (an executable) or `QUINTET_AI_ENGINE_WASM=DIR` to use another engine; the desktop app also reads `QUINTET_AI_ENGINE` at startup.
+
+## Checks
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+## Command-line and URL options
+
+- Desktop: `--moves H8,I9,...`, `--open FILE`, `--external CMD`, `--preset NAME`, `--overlay NAME`.
+- Browser: `?moves=H8,I9,G7&preset=5s&overlay=eval`.
 
 ## License
 
-MIT
+MIT ([LICENSE](LICENSE)). The engine's releases carry the licences of what it is built from (`THIRD-PARTY-LICENSES.txt`).
