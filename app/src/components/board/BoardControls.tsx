@@ -41,7 +41,9 @@ import {
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
-const NAV_BUTTON_CLASS = "w-22";
+/** On narrow screens (phones held upright) the labels drop to keep one row. */
+const NAV_BUTTON_CLASS = "w-22 max-sm:w-9 max-sm:px-0";
+const NAV_LABEL_CLASS = "max-sm:sr-only";
 const TOGGLE_ACTIVE_CLASS =
   "border-neutral-600 bg-neutral-600 text-white hover:bg-neutral-700 hover:text-white dark:border-neutral-500 dark:bg-neutral-600 dark:text-white dark:hover:bg-neutral-500 dark:hover:text-white";
 
@@ -109,7 +111,7 @@ export function BoardControls({
                     className={cn("mr-auto", NAV_BUTTON_CLASS)}
                   >
                     <RotateCcw />
-                    Reset
+                    <span className={NAV_LABEL_CLASS}>Reset</span>
                   </Button>
                 </AlertDialogTrigger>
               </TooltipTrigger>
@@ -137,7 +139,7 @@ export function BoardControls({
             aria-label="First move"
           >
             <SkipBack />
-            First
+            <span className={NAV_LABEL_CLASS}>First</span>
           </Button>
           <Button
             variant="outline"
@@ -147,7 +149,7 @@ export function BoardControls({
             aria-label="Undo move"
           >
             <ChevronLeft />
-            Undo
+            <span className={NAV_LABEL_CLASS}>Undo</span>
           </Button>
         </div>
 
@@ -159,7 +161,7 @@ export function BoardControls({
             onClick={onRedo}
             aria-label="Redo move"
           >
-            Redo
+            <span className={NAV_LABEL_CLASS}>Redo</span>
             <ChevronRight />
           </Button>
           <Button
@@ -169,7 +171,7 @@ export function BoardControls({
             onClick={onLast}
             aria-label="Last move"
           >
-            Last
+            <span className={NAV_LABEL_CLASS}>Last</span>
             <SkipForward />
           </Button>
 
