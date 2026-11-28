@@ -12,6 +12,16 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 - **`crates/protocol`**: piskvork's pieces and its `QAI` extension, the JSON lines (`MESSAGE QAI <json>`) through which an engine reports its analysis. A manager that never sends `QAI HELLO` sees a plain piskvork engine.
 - **`crates/app-core`**: the game, records and quintet calls the frontend uses.
 
+## Installing
+
+Download the app for your platform from the [Releases](https://github.com/renju-note/quintet-ai-gui/releases) (`vX.Y.Z`), or use the web build on GitHub Pages.
+
+On macOS the app is ad-hoc signed but not notarized, so Gatekeeper stops it the first time: open System Settings → Privacy & Security and choose "Open Anyway" for quintet-ai. If macOS says the app is damaged (a build without a signature), remove the quarantine flag instead:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/quintet-ai.app
+```
+
 ## Building
 
 Needs Rust stable, Node.js 22 and pnpm. From the repository root:

@@ -32,6 +32,9 @@
     ],
     "externalBin": [
       "binaries/quintet-ai-engine"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }
