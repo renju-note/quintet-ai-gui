@@ -657,14 +657,17 @@ export function App() {
   return (
     <TooltipProvider>
       <div
-        className="mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden"
+        className="mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-dvh portrait:flex-col portrait:overflow-visible"
         onDragOver={(e) => e.preventDefault()}
         onDrop={handleDropFile}
       >
-        <main className="grid h-full w-full grid-cols-2">
-          {/* Left area: Board + Controls sharing exact width */}
-          <section className="flex h-full min-h-0 flex-col items-center justify-center p-4">
-            <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2">
+        {/* Portrait (phones and tablets held upright): the two areas stack, the
+            board on top spanning the width and the tabs filling the rest. */}
+        <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:h-auto portrait:flex-1 portrait:flex-col">
+          {/* Left area: Board + Controls sharing exact width. Its border divides
+              it from the tabs: vertical beside them, horizontal above them. */}
+          <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
+            <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
               <BoardView
                 stones={game.stones}
                 lastMove={game.lastMove}
@@ -735,8 +738,8 @@ export function App() {
             </div>
           </section>
 
-          {/* Right area (640x720): Tabs */}
-          <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4">
+          {/* Right area (640x720), below the board in portrait: Tabs */}
+          <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:min-h-[24rem] portrait:flex-1 portrait:px-2 portrait:pt-3">
             <Tabs
               value={tab}
               onValueChange={changeTab}
