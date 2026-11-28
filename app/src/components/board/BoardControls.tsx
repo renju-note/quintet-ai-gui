@@ -1,0 +1,373 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Hash,
+  Repeat,
+  RotateCcw,
+  SkipBack,
+  SkipForward,
+  Square,
+  X,
+} from "lucide-react";
+import { useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  OVERLAY_LABELS,
+  OVERLAY_MENU,
+  type BoardOverlay,
+  type PresetDto,
+} from "@/engine/types";
+import { cn } from "@/lib/utils";
+
+const NAV_BUTTON_CLASS = "w-22";
+const TOGGLE_ACTIVE_CLASS =
+  "border-neutral-600 bg-neutral-600 text-white hover:bg-neutral-700 hover:text-white dark:border-neutral-500 dark:bg-neutral-600 dark:text-white dark:hover:bg-neutral-500 dark:hover:text-white";
+
+export interface BoardControlsProps {
+  canUndo: boolean;
+  canRedo: boolean;
+  showNumbers: boolean;
+  showForbiddens: boolean;
+  presets: PresetDto[];
+  preset: PresetDto | null;
+  overlay: BoardOverlay;
+  enginePlays: [boolean, boolean];
+  onReset: () => void;
+  onFirst: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onLast: () => void;
+  onToggleNumbers: () => void;
+  onToggleForbiddens: () => void;
+  onSelectPreset: (preset: PresetDto) => void;
+  /** "Custom": the players' settings are no single preset; opens Settings. */
+  onSelectCustom: () => void;
+  onToggleEngineSide: (idx: 0 | 1) => void;
+  onToggleAuto: () => void;
+  onSelectOverlay: (overlay: BoardOverlay) => void;
+}
+
+export function BoardControls({
+  canUndo,
+  canRedo,
+  showNumbers,
+  showForbiddens,
+  presets,
+  preset,
+  overlay,
+  enginePlays,
+  onReset,
+  onFirst,
+  onUndo,
+  onRedo,
+  onLast,
+  onToggleNumbers,
+  onToggleForbiddens,
+  onSelectPreset,
+  onSelectCustom,
+  onToggleEngineSide,
+  onToggleAuto,
+  onSelectOverlay,
+}: BoardControlsProps) {
+  const [presetOpen, setPresetOpen] = useState(false);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const bothAuto = enginePlays[0] && enginePlays[1];
+
+  return (
+    <div className="flex w-full flex-col gap-2">
+      {/* Row 1: midpoint between Undo and Redo always aligns with the board center */}
+      <div className="grid grid-cols-2 items-center gap-1">
+        <div className="flex items-center justify-end gap-1">
+          <AlertDialog>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <AlertDialogTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn("mr-auto", NAV_BUTTON_CLASS)}
+                  >
+                    <RotateCcw />
+                    Reset
+                  </Button>
+                </AlertDialogTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Reset the board for a new game</TooltipContent>
+            </Tooltip>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Reset the board?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  The moves on the board are discarded.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <Button
+            variant="outline"
+            className={NAV_BUTTON_CLASS}
+            disabled={!canUndo}
+            onClick={onFirst}
+            aria-label="First move"
+          >
+            <SkipBack />
+            First
+          </Button>
+          <Button
+            variant="outline"
+            className={NAV_BUTTON_CLASS}
+            disabled={!canUndo}
+            onClick={onUndo}
+            aria-label="Undo move"
+          >
+            <ChevronLeft />
+            Undo
+          </Button>
+        </div>
+
+        <div className="flex items-center justify-start gap-1">
+          <Button
+            variant="outline"
+            className={NAV_BUTTON_CLASS}
+            disabled={!canRedo}
+            onClick={onRedo}
+            aria-label="Redo move"
+          >
+            Redo
+            <ChevronRight />
+          </Button>
+          <Button
+            variant="outline"
+            className={NAV_BUTTON_CLASS}
+            disabled={!canRedo}
+            onClick={onLast}
+            aria-label="Last move"
+          >
+            Last
+            <SkipForward />
+          </Button>
+
+          <div className="ml-auto flex items-center gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={showNumbers ? TOGGLE_ACTIVE_CLASS : undefined}
+                  onClick={onToggleNumbers}
+                  aria-label="Toggle move numbers"
+                >
+                  <Hash />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Move numbers</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={showForbiddens ? TOGGLE_ACTIVE_CLASS : undefined}
+                  onClick={onToggleForbiddens}
+                  aria-label="Toggle Black forbidden points"
+                >
+                  <X />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Black&apos;s forbidden points</TooltipContent>
+            </Tooltip>
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: center of Auto button always aligns with the board center */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
+        <div className="flex min-w-0 items-center justify-end gap-1">
+          <div className="mr-auto flex items-center gap-1">
+            <Popover open={presetOpen} onOpenChange={setPresetOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline">
+                      {preset?.label ?? "Custom"}
+                      <ChevronUp />
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {preset
+                    ? `Time control: ${preset.summary}`
+                    : "Custom: set per colour in Settings"}
+                </TooltipContent>
+              </Tooltip>
+              <PopoverContent align="start" side="top">
+                <div className="flex flex-col gap-1">
+                  {presets.map((p) => (
+                    <Tooltip key={p.name}>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant={preset?.name === p.name ? "secondary" : "ghost"}
+                          className="justify-start"
+                          onClick={() => {
+                            onSelectPreset(p);
+                            setPresetOpen(false);
+                          }}
+                        >
+                          {p.label}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">{p.summary}</TooltipContent>
+                    </Tooltip>
+                  ))}
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant={preset === null ? "secondary" : "ghost"}
+                        className="justify-start"
+                        onClick={() => {
+                          onSelectCustom();
+                          setPresetOpen(false);
+                        }}
+                      >
+                        Custom
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="right">
+                      Engine, time control and parameters per colour, in
+                      Settings
+                    </TooltipContent>
+                  </Tooltip>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className={enginePlays[0] ? TOGGLE_ACTIVE_CLASS : undefined}
+                onClick={() => onToggleEngineSide(0)}
+                aria-label="Engine plays Black"
+              >
+                <span className="size-4 rounded-full border border-neutral-500 bg-neutral-950" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Engine plays Black</TooltipContent>
+          </Tooltip>
+        </div>
+
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              className={
+                bothAuto
+                  ? "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30"
+                  : "border-blue-900/25 bg-blue-900/10 text-blue-950 hover:bg-blue-900/20 hover:text-blue-950 dark:border-blue-400/30 dark:bg-blue-900/35 dark:text-blue-100 dark:hover:bg-blue-900/50 dark:hover:text-blue-100"
+              }
+              onClick={onToggleAuto}
+            >
+              {bothAuto ? (
+                <>
+                  <Square className="fill-current" />
+                  Stop
+                </>
+              ) : (
+                <>
+                  <Repeat />
+                  Auto
+                </>
+              )}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            {bothAuto
+              ? "Play both colours yourself"
+              : "The engine plays both colours"}
+          </TooltipContent>
+        </Tooltip>
+
+        <div className="flex min-w-0 items-center justify-start gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="outline"
+                size="icon"
+                className={enginePlays[1] ? TOGGLE_ACTIVE_CLASS : undefined}
+                onClick={() => onToggleEngineSide(1)}
+                aria-label="Engine plays White"
+              >
+                <span className="size-4 rounded-full border border-neutral-500 bg-neutral-50" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Engine plays White</TooltipContent>
+          </Tooltip>
+
+          <div className="ml-auto min-w-0">
+            <Popover open={overlayOpen} onOpenChange={setOverlayOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <PopoverTrigger asChild>
+                    <Button variant="outline" className="max-w-full">
+                      <span className="truncate">
+                        {OVERLAY_LABELS[overlay]}
+                      </span>
+                      <ChevronUp />
+                    </Button>
+                  </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent>On the board</TooltipContent>
+              </Tooltip>
+              <PopoverContent align="end" side="top">
+                <div className="flex flex-col gap-1">
+                  {OVERLAY_MENU.map((item) => (
+                    <Button
+                      key={item.id}
+                      variant={overlay === item.id ? "secondary" : "ghost"}
+                      className="justify-start"
+                      onClick={() => {
+                        onSelectOverlay(item.id);
+                        setOverlayOpen(false);
+                      }}
+                    >
+                      {item.label}
+                    </Button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

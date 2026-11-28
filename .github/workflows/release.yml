@@ -1,0 +1,110 @@
+# On a tag vX.Y.Z: the desktop app for macOS (Apple silicon), Windows and
+# Linux, with the engine engine.lock.json pins bundled as its sidecar, in a
+# draft Release of that tag; and the web build, published on GitHub Pages
+# (the repository's Pages source must be "GitHub Actions"). A manual run
+# builds both without publishing.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  desktop:
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: System dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: ./.github/actions/web-tools
+        if: runner.os == 'Linux'
+      - name: wasm-bindgen (macOS, Windows)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          version="$(cargo metadata --format-version 1 --locked \
+            | jq -r '.packages[] | select(.name == "wasm-bindgen") | .version')"
+          cargo install wasm-bindgen-cli --version "$version" --locked
+      - uses: pnpm/action-setup@v6
+        if: runner.os != 'Linux'
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v7
+        if: runner.os != 'Linux'
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - shell: bash
+        run: scripts/build-wasm.sh
+      - run: pnpm --dir app install --frozen-lockfile
+      # tauri.conf.json's beforeBuildCommand fetches the engine (fetch-engine).
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: quintet-ai GUI ${{ github.ref_name }}
+          releaseBody: The desktop app (with the engine bundled) and the web build.
+          releaseDraft: true
+
+  web:
+    runs-on: ubuntu-latest
+    outputs:
+      artifact: web
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/web-tools
+      - run: scripts/build-wasm.sh
+      - run: node scripts/fetch-engine.mjs --wasm-only
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app build
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: app/dist
+
+  pages:
+    needs: web
+    if: github.ref_type == 'tag'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@v6
+      - id: deployment
+        uses: actions/deploy-pages@v5

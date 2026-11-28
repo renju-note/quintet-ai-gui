@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/protocol",
+    "crates/app-core",
+    "crates/wasm",
+    "app/src-tauri",
+]
+# The Tauri host needs WebKitGTK on Linux and the wasm bindings the wasm32
+# target: `cargo build`, `test` and `clippy` stay self-contained without them.
+default-members = [
+    "crates/protocol",
+    "crates/app-core",
+]
+
+[workspace.package]
+version = "0.0.0-dev"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/renju-note/quintet-ai-gui"
+
+[workspace.dependencies]
+# The Renju mate solver: the rules (forbidden moves, fives) and the Mate tab.
+quintet = { git = "https://github.com/renju-note/quintet", rev = "edbac3289a3e75eb7790d5850387b497e10824b8" }
+quintet-ai-app-core = { path = "crates/app-core" }
+quintet-ai-protocol = { path = "crates/protocol" }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+panic = "abort"

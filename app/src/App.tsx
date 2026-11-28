@@ -1,0 +1,852 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  DEFAULT_MATE_FORM,
+  MatePanel,
+  type MateForm,
+} from "@/components/analysis/MatePanel";
+import { PositionSummary } from "@/components/analysis/PositionSummary";
+import { RootMovesTable } from "@/components/analysis/RootMovesTable";
+import { BoardControls } from "@/components/board/BoardControls";
+import { BoardView } from "@/components/board/BoardView";
+import { SessionPanel } from "@/components/session/SessionPanel";
+import { SettingsPanel } from "@/components/settings/SettingsPanel";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { getEngineClient } from "@/engine";
+import {
+  boardPresetOf,
+  computeOverlayContent,
+  engineDisplayName,
+  movesKey,
+  type AnalysisState,
+  type BoardOverlay,
+  type EngineParamDto,
+  type EngineReportDto,
+  type GameSnapshotDto,
+  playerFromPreset,
+  playerLimits,
+  type PlayerSettings,
+  type MateQueryDto,
+  type MateRun,
+  type PlayerDto,
+  type PointDto,
+  type PresetDto,
+  type RecordDto,
+} from "@/engine/types";
+
+interface ThinkingState {
+  seq: number;
+  /** A search by an engine, or a direct call of quintet's mate solver. */
+  kind: "search" | "mate";
+  since: number;
+  engine: string;
+  ply: number;
+  turn: PlayerDto;
+  moves: PointDto[];
+  autoPlay: boolean;
+}
+
+const EMPTY_GAME: GameSnapshotDto = {
+  stones: [],
+  moves: [],
+  allMoves: [],
+  ply: 0,
+  turn: "black",
+  lastMove: null,
+  forbiddens: [],
+  outcome: null,
+  canUndo: false,
+  canRedo: false,
+};
+
+const DEFAULT_EXTERNAL_COMMAND = "";
+
+/** Until the presets arrive: the "analyze" preset's numbers. */
+const INITIAL_PLAYER: PlayerSettings = {
+  engine: "alphabeta",
+  externalCommand: DEFAULT_EXTERNAL_COMMAND,
+  turnMs: 0,
+  fraction: 0.9,
+  maxNodes: 0,
+  timePreset: "analyze",
+  params: { multipv: 225 },
+};
+
+function sideIndex(turn: "black" | "white"): 0 | 1 {
+  return turn === "black" ? 0 : 1;
+}
+
+export function App() {
+  const client = useMemo(() => getEngineClient(), []);
+
+  const [game, setGame] = useState<GameSnapshotDto>(EMPTY_GAME);
+  const [presets, setPresets] = useState<PresetDto[]>([]);
+  const [engineParams, setEngineParams] = useState<EngineParamDto[]>([]);
+  const [players, setPlayers] = useState<[PlayerSettings, PlayerSettings]>([
+    INITIAL_PLAYER,
+    INITIAL_PLAYER,
+  ]);
+  const [tab, setTab] = useState("session");
+  /** The candidate hovered in the Engine tab. */
+  const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
+  /** The board point under the cursor: its row in the candidate table is
+   * pointed out. */
+  const [boardHover, setBoardHover] = useState<PointDto | null>(null);
+  const [enginePlays, setEnginePlaysState] = useState<[boolean, boolean]>([
+    false,
+    false,
+  ]);
+  const [thinking, setThinking] = useState<ThinkingState | null>(null);
+  const [thinkingElapsedSec, setThinkingElapsedSec] = useState<number | null>(
+    null,
+  );
+  const [analyses, setAnalyses] = useState<AnalysisState[]>([]);
+  /** The latest quintet call of the Mate tab. */
+  const [mateRun, setMateRun] = useState<MateRun | null>(null);
+  /** Its mate is shown on the board while its card is hovered or pinned. */
+  const [mateHovered, setMateHovered] = useState(false);
+  const [matePinned, setMatePinned] = useState(false);
+  const [mateForm, setMateForm] = useState<MateForm>(DEFAULT_MATE_FORM);
+  const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
+  const [overlay, setOverlay] = useState<BoardOverlay>("eval");
+  const [showNumbers, setShowNumbers] = useState(true);
+  const [showForbiddens, setShowForbiddens] = useState(true);
+  const [status, setStatus] = useState("");
+  const [movesText, setMovesText] = useState("");
+  const [records, setRecords] = useState<RecordDto[]>([]);
+  const [filePath, setFilePath] = useState("");
+
+  const searchSeqRef = useRef(0);
+  const inFlightMoveRef = useRef(false);
+  const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
+  const thinkingRef = useRef<ThinkingState | null>(null);
+  const gameRef = useRef<GameSnapshotDto>(game);
+  gameRef.current = game;
+
+  const setEnginePlays = useCallback(
+    (
+      next:
+        | [boolean, boolean]
+        | ((prev: [boolean, boolean]) => [boolean, boolean]),
+    ) => {
+      setEnginePlaysState((prev) => {
+        const resolved = typeof next === "function" ? next(prev) : next;
+        enginePlaysRef.current = resolved;
+        return resolved;
+      });
+    },
+    [],
+  );
+
+  // Tick elapsed timer while thinking.
+  useEffect(() => {
+    if (!thinking) {
+      setThinkingElapsedSec(null);
+      return;
+    }
+    const update = () =>
+      setThinkingElapsedSec((performance.now() - thinking.since) / 1000);
+    update();
+    const timer = window.setInterval(update, 100);
+    return () => window.clearInterval(timer);
+  }, [thinking]);
+
+  const stopSearch = useCallback(async () => {
+    searchSeqRef.current += 1;
+    inFlightMoveRef.current = false;
+    thinkingRef.current = null;
+    setThinking(null);
+    await client.stopSearch();
+  }, [client]);
+
+  const stopAutoPlay = useCallback(() => {
+    enginePlaysRef.current = [false, false];
+    setEnginePlaysState([false, false]);
+    if (thinkingRef.current?.autoPlay) {
+      void stopSearch();
+    }
+  }, [stopSearch]);
+
+  const applyPlayMove = useCallback(
+    async (p: PointDto) => {
+      // Mark the move in flight before the stop yields: stopping clears
+      // `thinking`, and the auto-play effect must not start a search on the
+      // old position in the render that follows.
+      const stopping = stopSearch();
+      inFlightMoveRef.current = true;
+      const seq = searchSeqRef.current;
+      await stopping;
+      try {
+        const next = await client.playMove(gameRef.current.moves, p.x, p.y);
+        if (searchSeqRef.current === seq) {
+          gameRef.current = next;
+          setGame(next);
+          setStatus("");
+        }
+      } catch (err) {
+        if (searchSeqRef.current === seq) {
+          setStatus(err instanceof Error ? err.message : String(err));
+        }
+      } finally {
+        if (searchSeqRef.current === seq) {
+          inFlightMoveRef.current = false;
+        }
+      }
+    },
+    [client, stopSearch],
+  );
+
+  const navigateToPly = useCallback(
+    async (targetPly: number) => {
+      stopAutoPlay();
+      await stopSearch();
+      const clamped = Math.max(
+        0,
+        Math.min(gameRef.current.allMoves.length, targetPly),
+      );
+      try {
+        const next = await client.gameSnapshot(
+          gameRef.current.allMoves,
+          clamped,
+        );
+        gameRef.current = next;
+        setGame(next);
+        setStatus("");
+      } catch (err) {
+        setStatus(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [client, stopAutoPlay, stopSearch],
+  );
+
+  const handleReport = useCallback(
+    (seq: number, report: EngineReportDto) => {
+      const currentThinking = thinkingRef.current;
+      if (!currentThinking || currentThinking.seq !== seq) return;
+      const { ply, engine, moves } = currentThinking;
+
+      if (report.kind === "failed") {
+        setAnalyses((prev) => prev.filter((a) => a.engine !== engine));
+        thinkingRef.current = null;
+        setThinking(null);
+        setStatus(report.error);
+        return;
+      }
+
+      if (report.kind === "mate") {
+        setMateRun({
+          movesKey: movesKey(moves),
+          ply,
+          turn: currentThinking.turn,
+          query: report.query,
+          answer: report.answer,
+          nodes: report.nodes,
+          elapsedMs: report.elapsedMs,
+        });
+        setMatePinned(false);
+        thinkingRef.current = null;
+        setThinking(null);
+        return;
+      }
+
+      const recordEval = (winRate: number | null, turn: "black" | "white") => {
+        if (winRate === null) return;
+        const black = turn === "black" ? winRate : 1 - winRate;
+        setEvalHistory((prev) => ({ ...prev, [movesKey(moves)]: black }));
+      };
+
+      setAnalyses((prev) =>
+        prev.map((a) => {
+          if (a.engine !== engine || a.ply !== ply) return a;
+          switch (report.kind) {
+            case "root":
+              return {
+                ...a,
+                root: {
+                  analysis: report.analysis,
+                  elapsedMs: report.elapsedMs,
+                },
+              };
+            case "rootMoves":
+              return { ...a, rootMoves: report.moves };
+            case "progress":
+              recordEval(report.result.winRate, a.turn);
+              return {
+                ...a,
+                iterations: [
+                  ...a.iterations,
+                  { result: report.result, elapsedMs: report.elapsedMs },
+                ],
+              };
+            case "done":
+              recordEval(report.result.winRate, a.turn);
+              return {
+                ...a,
+                done: { result: report.result, elapsedMs: report.elapsedMs },
+              };
+            default:
+              return a;
+          }
+        }),
+      );
+
+      if (report.kind === "done") {
+        if (currentThinking.autoPlay && ply === gameRef.current.ply) {
+          const best = report.result.best;
+          if (best) {
+            inFlightMoveRef.current = true;
+            void client
+              .playMove(moves, best.x, best.y)
+              .then((next) => {
+                if (searchSeqRef.current !== seq) return;
+                gameRef.current = next;
+                inFlightMoveRef.current = false;
+                thinkingRef.current = null;
+                setGame(next);
+                setThinking(null);
+                setStatus("");
+              })
+              .catch((err) => {
+                if (searchSeqRef.current !== seq) return;
+                inFlightMoveRef.current = false;
+                thinkingRef.current = null;
+                setThinking(null);
+                setStatus(err instanceof Error ? err.message : String(err));
+              });
+            return;
+          }
+          setStatus("engine found no move");
+        }
+        thinkingRef.current = null;
+        setThinking(null);
+      }
+    },
+    [client],
+  );
+
+  const startSearch = useCallback(
+    async (autoPlay: boolean) => {
+      const g = gameRef.current;
+      if (g.outcome !== null) return;
+      const player = players[sideIndex(g.turn)];
+      const name = engineDisplayName(player);
+      const { maxNodes, timeMs } = playerLimits(player);
+
+      const seq = ++searchSeqRef.current;
+      const nextThinking: ThinkingState = {
+        seq,
+        kind: "search",
+        since: performance.now(),
+        engine: name,
+        ply: g.ply,
+        turn: g.turn,
+        moves: [...g.moves],
+        autoPlay,
+      };
+      thinkingRef.current = nextThinking;
+      setThinking(nextThinking);
+
+      setAnalyses((prev) => [
+        ...prev.filter((a) => a.engine !== name),
+        {
+          ply: g.ply,
+          turn: g.turn,
+          engine: name,
+          multipv: (player.params.multipv ?? 0) > 1,
+          root: null,
+          rootMoves: [],
+          iterations: [],
+          done: null,
+        },
+      ]);
+
+      try {
+        await client.startSearch(
+          {
+            moves: g.moves,
+            engineKind: player.engine,
+            externalCommand: player.externalCommand,
+            params: player.params,
+            maxNodes,
+            timeMs,
+          },
+          (report) => handleReport(seq, report),
+        );
+      } catch (err) {
+        if (thinkingRef.current?.seq === seq) {
+          thinkingRef.current = null;
+          setThinking(null);
+          setStatus(err instanceof Error ? err.message : String(err));
+        }
+      }
+    },
+    [client, handleReport, players],
+  );
+
+  const startMate = useCallback(
+    async (query: MateQueryDto) => {
+      const g = gameRef.current;
+      if (g.outcome !== null) return;
+      const seq = ++searchSeqRef.current;
+      const nextThinking: ThinkingState = {
+        seq,
+        kind: "mate",
+        since: performance.now(),
+        engine: "quintet",
+        ply: g.ply,
+        turn: g.turn,
+        moves: [...g.moves],
+        autoPlay: false,
+      };
+      thinkingRef.current = nextThinking;
+      setThinking(nextThinking);
+      try {
+        await client.startMate({ moves: g.moves, query }, (report) =>
+          handleReport(seq, report),
+        );
+      } catch (err) {
+        if (thinkingRef.current?.seq === seq) {
+          thinkingRef.current = null;
+          setThinking(null);
+          setStatus(err instanceof Error ? err.message : String(err));
+        }
+      }
+    },
+    [client, handleReport],
+  );
+
+  const loadRecord = useCallback(
+    async (rec: RecordDto) => {
+      stopAutoPlay();
+      await stopSearch();
+      try {
+        const next = await client.gameSnapshot(rec.moves, rec.moves.length);
+        gameRef.current = next;
+        setGame(next);
+        setAnalyses([]);
+        setMateRun(null);
+        setMatePinned(false);
+        setStatus(`loaded ${next.ply} moves (${rec.label})`);
+        return next;
+      } catch (err) {
+        setStatus(
+          `cannot load ${rec.label}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        return null;
+      }
+    },
+    [client, stopAutoPlay, stopSearch],
+  );
+
+  const loadText = useCallback(
+    async (text: string) => {
+      const parsed = await client.parseRecords(text);
+      if (parsed.length === 0) {
+        if (text.trim() === "") {
+          return loadRecord({ label: "empty board", moves: [] });
+        }
+        setStatus("cannot load: no moves found");
+        return null;
+      }
+      if (parsed.length === 1) {
+        setRecords([]);
+        return loadRecord(parsed[0]);
+      }
+      setRecords(parsed);
+      setStatus(`${parsed.length} games; pick one from the list`);
+      return null;
+    },
+    [client, loadRecord],
+  );
+
+  // Initial load: presets + CLI / URL startup options.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [loadedPresets, loadedParams, startup] = await Promise.all([
+          client.listPresets(),
+          client.listEngineParams(),
+          client.getStartupArgs(),
+        ]);
+        if (cancelled) return;
+        setPresets(loadedPresets);
+        setEngineParams(loadedParams);
+        let activePreset = loadedPresets[0] ?? null;
+        if (startup.preset) {
+          const found = loadedPresets.find((p) => p.name === startup.preset);
+          if (found) activePreset = found;
+        }
+        if (activePreset) {
+          const player = playerFromPreset(
+            activePreset,
+            startup.external ?? DEFAULT_EXTERNAL_COMMAND,
+          );
+          if (startup.external) player.engine = "external";
+          setPlayers([player, { ...player }]);
+        }
+
+        if (startup.overlay) {
+          const valid: BoardOverlay[] = [
+            "none",
+            "eval",
+            "pv",
+            "candidates",
+          ];
+          if (valid.includes(startup.overlay as BoardOverlay)) {
+            setOverlay(startup.overlay as BoardOverlay);
+          }
+        }
+
+        if (startup.moves) {
+          setMovesText(startup.moves);
+          await loadText(startup.moves);
+        } else if (startup.open && client.openFile) {
+          setFilePath(startup.open);
+          const content = await client.openFile(startup.open);
+          await loadText(content);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setStatus(err instanceof Error ? err.message : String(err));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Advance engine auto-play whenever idle and it's an engine-controlled side's turn.
+  useEffect(() => {
+    if (game.outcome !== null) {
+      if (enginePlays[0] || enginePlays[1]) {
+        setEnginePlays([false, false]);
+      }
+      return;
+    }
+    const sideIdx = sideIndex(game.turn);
+    if (
+      !thinking &&
+      !thinkingRef.current &&
+      !inFlightMoveRef.current &&
+      enginePlays[sideIdx] &&
+      enginePlaysRef.current[sideIdx]
+    ) {
+      const name = engineDisplayName(players[sideIdx]);
+      const existing = analyses.find(
+        (a) => a.engine === name && a.ply === game.ply,
+      );
+      const best = existing?.done?.result.best;
+      if (best) {
+        void applyPlayMove(best);
+      } else {
+        void startSearch(true);
+      }
+    }
+  }, [
+    analyses,
+    applyPlayMove,
+    enginePlays,
+    game,
+    players,
+    setEnginePlays,
+    startSearch,
+    thinking,
+  ]);
+
+  // Keyboard navigation shortcuts.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft" && gameRef.current.canUndo) {
+        e.preventDefault();
+        void navigateToPly(gameRef.current.ply - 1);
+      } else if (e.key === "ArrowRight" && gameRef.current.canRedo) {
+        e.preventDefault();
+        void navigateToPly(gameRef.current.ply + 1);
+      } else if (e.key === "Home" && gameRef.current.canUndo) {
+        e.preventDefault();
+        void navigateToPly(0);
+      } else if (e.key === "End" && gameRef.current.canRedo) {
+        e.preventDefault();
+        void navigateToPly(gameRef.current.allMoves.length);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigateToPly]);
+
+  const currentAnalysis = useMemo(
+    () => [...analyses].reverse().find((a) => a.ply === game.ply),
+    [analyses, game.ply],
+  );
+
+  const currentKey = movesKey(game.moves);
+  const shownMateRun =
+    tab === "mate" &&
+    (mateHovered || matePinned) &&
+    mateRun?.movesKey === currentKey
+      ? mateRun
+      : undefined;
+
+  const { line, marks, lineFirst } = useMemo(
+    () =>
+      computeOverlayContent(overlay, currentAnalysis, shownMateRun, game.turn),
+    [overlay, currentAnalysis, shownMateRun, game.turn],
+  );
+
+  /** Leaving the Mate tab takes its mate off the board. */
+  const changeTab = (next: string) => {
+    setTab(next);
+    setMateHovered(false);
+    setMatePinned(false);
+  };
+
+  const humanToMove =
+    game.outcome === null && !enginePlays[game.turn === "black" ? 0 : 1];
+
+  const handleCopyMoves = async () => {
+    const formatted = await client.formatMoves(game.moves);
+    await navigator.clipboard.writeText(formatted);
+    setStatus("copied");
+  };
+
+  const handleDownloadMoves = async () => {
+    const formatted = await client.formatMoves(game.moves);
+    const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "quintet-game.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus(`saved ${game.ply} moves`);
+  };
+
+  const handleOpenPath = async () => {
+    try {
+      return (await loadText(await client.openFile!(filePath.trim()))) !== null;
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  };
+
+  const handleSavePath = async () => {
+    try {
+      const n = await client.saveFile!(filePath.trim(), game.moves);
+      setStatus(`saved ${n} moves to ${filePath.trim()}`);
+      return true;
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+      return false;
+    }
+  };
+
+  const handleDropFile = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    void file.text().then((txt) => loadText(txt));
+  };
+
+  return (
+    <TooltipProvider>
+      <div
+        className="mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={handleDropFile}
+      >
+        <main className="grid h-full w-full grid-cols-2">
+          {/* Left area: Board + Controls sharing exact width */}
+          <section className="flex h-full min-h-0 flex-col items-center justify-center p-4">
+            <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2">
+              <BoardView
+                stones={game.stones}
+                lastMove={game.lastMove}
+                showNumbers={showNumbers}
+                forbiddens={showForbiddens ? game.forbiddens : []}
+                line={line}
+                lineFirst={lineFirst}
+                lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
+                highlightFirst={overlay === "pv" && !shownMateRun}
+                marks={marks}
+                hoverStone={humanToMove ? game.turn : null}
+                focus={
+                  candidateFocus && {
+                    point: candidateFocus,
+                    player: game.turn,
+                  }
+                }
+                onPlay={(pt) => void applyPlayMove(pt)}
+                onHoverPoint={setBoardHover}
+              />
+
+              <BoardControls
+                canUndo={game.canUndo}
+                canRedo={game.canRedo}
+                showNumbers={showNumbers}
+                showForbiddens={showForbiddens}
+                presets={presets}
+                preset={boardPresetOf(players, presets)}
+                overlay={overlay}
+                enginePlays={enginePlays}
+                onReset={() => {
+                  stopAutoPlay();
+                  void stopSearch();
+                  gameRef.current = EMPTY_GAME;
+                  setGame(EMPTY_GAME);
+                  setAnalyses([]);
+                  setMateRun(null);
+                  setMatePinned(false);
+                  setStatus("");
+                }}
+                onFirst={() => void navigateToPly(0)}
+                onUndo={() => void navigateToPly(game.ply - 1)}
+                onRedo={() => void navigateToPly(game.ply + 1)}
+                onLast={() => void navigateToPly(game.allMoves.length)}
+                onToggleNumbers={() => setShowNumbers((v) => !v)}
+                onToggleForbiddens={() => setShowForbiddens((v) => !v)}
+                onSelectPreset={(p) =>
+                  setPlayers((prev) => [
+                    playerFromPreset(p, prev[0].externalCommand),
+                    playerFromPreset(p, prev[1].externalCommand),
+                  ])
+                }
+                onSelectCustom={() => changeTab("settings")}
+                onToggleEngineSide={(idx) =>
+                  setEnginePlays((prev) =>
+                    idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]],
+                  )
+                }
+                onToggleAuto={() => {
+                  if (enginePlays[0] && enginePlays[1]) {
+                    stopAutoPlay();
+                  } else {
+                    setEnginePlays([true, true]);
+                  }
+                }}
+                onSelectOverlay={setOverlay}
+              />
+            </div>
+          </section>
+
+          {/* Right area (640x720): Tabs */}
+          <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4">
+            <Tabs
+              value={tab}
+              onValueChange={changeTab}
+              className="min-h-0 flex-1"
+            >
+              <TabsList
+                variant="line"
+                className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+              >
+                <TabsTrigger value="session" className="w-20 flex-none">
+                  Session
+                </TabsTrigger>
+                <TabsTrigger value="engine" className="w-20 flex-none">
+                  Engine
+                </TabsTrigger>
+                <TabsTrigger value="mate" className="w-20 flex-none">
+                  Mate
+                </TabsTrigger>
+                <TabsTrigger
+                  value="settings"
+                  className="ml-auto w-20 flex-none"
+                >
+                  Settings
+                </TabsTrigger>
+              </TabsList>
+
+              <TabsContent value="session" className="min-h-0 overflow-y-auto">
+                <SessionPanel
+                  allMoves={game.allMoves}
+                  ply={game.ply}
+                  evalHistory={evalHistory}
+                  onSelectPly={(p) => void navigateToPly(p)}
+                  onCopyMoves={() => void handleCopyMoves()}
+                  movesText={movesText}
+                  onChangeMovesText={setMovesText}
+                  onLoadText={async (text) => (await loadText(text)) !== null}
+                  records={records}
+                  onLoadRecord={(rec) => void loadRecord(rec)}
+                  native={client.isNative}
+                  onDownloadMoves={() => void handleDownloadMoves()}
+                  filePath={filePath}
+                  onChangeFilePath={setFilePath}
+                  onOpenPath={
+                    client.openFile ? handleOpenPath : undefined
+                  }
+                  onSavePath={
+                    client.saveFile ? handleSavePath : undefined
+                  }
+                />
+              </TabsContent>
+
+              <TabsContent
+                value="engine"
+                className="flex min-h-0 flex-col gap-4 overflow-hidden"
+              >
+                <div className="shrink-0">
+                  <PositionSummary current={currentAnalysis} />
+                </div>
+                <div className="min-h-0 flex-1">
+                  <RootMovesTable
+                    rootMoves={analyses.at(-1)?.rootMoves ?? []}
+                    multipv={analyses.at(-1)?.multipv ?? false}
+                    onHoverMove={setCandidateFocus}
+                    boardFocus={boardHover}
+                  />
+                </div>
+              </TabsContent>
+
+              <TabsContent value="mate" className="min-h-0 overflow-y-auto">
+                <MatePanel
+                  form={mateForm}
+                  turn={game.turn}
+                  idle={thinking === null && game.outcome === null}
+                  runningSec={
+                    thinking?.kind === "mate" ? thinkingElapsedSec : null
+                  }
+                  run={mateRun}
+                  pinned={matePinned}
+                  onHoverRun={setMateHovered}
+                  onTogglePin={() => setMatePinned((p) => !p)}
+                  currentKey={currentKey}
+                  onChangeForm={setMateForm}
+                  onRun={(query) => void startMate(query)}
+                  onStop={() => void stopSearch()}
+                />
+              </TabsContent>
+
+              <TabsContent value="settings" className="min-h-0 overflow-y-auto">
+                <SettingsPanel
+                  onPickExternal={client.pickEngineFile}
+                  presets={presets}
+                  engineParams={engineParams}
+                  players={players}
+                  onChange={(idx, next) =>
+                    setPlayers((prev) =>
+                      idx === 0 ? [next, prev[1]] : [prev[0], next],
+                    )
+                  }
+                />
+              </TabsContent>
+            </Tabs>
+
+            {status && (
+              <p className="text-sm text-muted-foreground">{status}</p>
+            )}
+          </section>
+        </main>
+      </div>
+    </TooltipProvider>
+  );
+}
+
+export default App;

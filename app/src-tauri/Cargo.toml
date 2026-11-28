@@ -1,0 +1,23 @@
+[package]
+name = "quintet-ai-tauri"
+description = "Tauri v2 desktop host for quintet-ai, driving the engine as a sidecar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "quintet_ai_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+quintet.workspace = true
+quintet-ai-app-core.workspace = true
+quintet-ai-protocol.workspace = true
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"

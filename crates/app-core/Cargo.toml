@@ -1,0 +1,13 @@
+[package]
+name = "quintet-ai-app-core"
+description = "Shared GUI state, record parsing, quintet calls and the frontend's DTOs (wasm-compatible)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+quintet.workspace = true
+quintet-ai-protocol.workspace = true
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"

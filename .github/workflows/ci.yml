@@ -1,0 +1,74 @@
+# Checks every change: the Rust crates, the Tauri host and the web build.
+# The jobs that need the engine take it from engine.lock.json's release
+# (scripts/fetch-engine.mjs).
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+
+  tauri:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: System dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: The engine (the sidecar the host bundles and its tests drive)
+        run: node scripts/fetch-engine.mjs --sidecar-only
+      - run: mkdir -p app/dist
+      - run: cargo clippy --all-targets -p quintet-ai-tauri -- -D warnings
+      - run: |
+          triple="$(rustc -vV | sed -n 's/^host: //p')"
+          QUINTET_AI_ENGINE="$PWD/app/src-tauri/binaries/quintet-ai-engine-$triple" \
+            cargo test -p quintet-ai-tauri
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/web-tools
+      - run: cargo clippy -p quintet-ai-wasm --target wasm32-unknown-unknown -- -D warnings
+      - run: scripts/build-wasm.sh
+      - run: node scripts/fetch-engine.mjs --wasm-only
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app build

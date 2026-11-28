@@ -1,0 +1,12 @@
+/target
+
+# Frontend
+/app/node_modules
+/app/dist
+/app/src-tauri/gen
+
+# Built or fetched modules and binaries (scripts/build-wasm.sh, scripts/fetch-engine.mjs)
+/app/src/wasm-pkg
+/app/src/engine-pkg
+/app/src-tauri/binaries
+/.engine-cache
