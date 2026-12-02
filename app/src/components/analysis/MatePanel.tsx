@@ -28,7 +28,6 @@ export interface MateForm {
   vcfLimit: string;
   vctLimit: string;
   threatLimit: string;
-  defenderVcfDepth: string;
   maxNodes: string;
   timeSec: string;
 }
@@ -39,7 +38,6 @@ export const DEFAULT_MATE_FORM: MateForm = {
   vcfLimit: "100",
   vctLimit: "20",
   threatLimit: "5",
-  defenderVcfDepth: "5",
   maxNodes: "",
   timeSec: "10",
 };
@@ -65,10 +63,9 @@ export function mateQueryOf(
   const vcf = form.mode === "vcf";
   const limit = depth("Limit", vcf ? form.vcfLimit : form.vctLimit);
   const threatLimit = depth("Threat limit", form.threatLimit);
-  const defenderVcfDepth = depth("Defender VCF", form.defenderVcfDepth);
   const maxNodes = optional("Max nodes", form.maxNodes, 1);
   const timeMs = optional("Time", form.timeSec, 1000);
-  for (const v of [limit, threatLimit, defenderVcfDepth, maxNodes, timeMs]) {
+  for (const v of [limit, threatLimit, maxNodes, timeMs]) {
     if (typeof v === "string") return v;
   }
   return {
@@ -76,7 +73,6 @@ export function mateQueryOf(
     attacker: form.attacker === "toMove" ? turn : opponentOf(turn),
     limit: limit as number,
     threatLimit: threatLimit as number,
-    defenderVcfDepth: defenderVcfDepth as number,
     maxNodes: maxNodes as number | null,
     timeMs: timeMs as number | null,
   };
@@ -156,13 +152,6 @@ export function MatePanel({
             value={form.threatLimit}
             disabled={vcf}
             onChange={(threatLimit) => set({ threatLimit })}
-          />
-          <NumberField
-            label="defender VCF"
-            tip="Attacker moves in the defender's counter-VCF"
-            value={form.defenderVcfDepth}
-            disabled={vcf}
-            onChange={(defenderVcfDepth) => set({ defenderVcfDepth })}
           />
         </Row>
         <Row label="Budget">
@@ -320,7 +309,6 @@ function describeLimits(q: MateQueryDto): string {
   const parts: string[] = [];
   parts.push(`limit ${q.limit}`);
   if (q.mode !== "vcf") parts.push(`threat ${q.threatLimit}`);
-  if (q.mode !== "vcf") parts.push(`defender VCF ${q.defenderVcfDepth}`);
   parts.push(
     q.maxNodes === null
       ? "no node limit"

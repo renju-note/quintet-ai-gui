@@ -136,7 +136,6 @@ export interface MateQueryDto {
   attacker: PlayerDto;
   limit: number;
   threatLimit: number;
-  defenderVcfDepth: number;
   maxNodes: number | null;
   timeMs: number | null;
 }

@@ -48,8 +48,6 @@ pub struct MateQueryDto {
     pub limit: u8,
     /// Attacker moves in the VCF that tells a threat (VCT only).
     pub threat_limit: u8,
-    /// Attacker moves in the defender's counter-VCF (VCT only).
-    pub defender_vcf_depth: u8,
     /// `None` for no node limit.
     pub max_nodes: Option<u64>,
     /// `None` for no time limit; the caller turns it into `stop`.
@@ -58,9 +56,7 @@ pub struct MateQueryDto {
 
 impl MateQueryDto {
     fn limits(&self) -> SolveLimits {
-        SolveLimits::new(self.limit)
-            .with_threat_limit(self.threat_limit)
-            .with_defender_vcf_depth(self.defender_vcf_depth)
+        SolveLimits::new(self.limit).with_threat_limit(self.threat_limit)
     }
 }
 
@@ -116,7 +112,6 @@ mod tests {
             attacker,
             limit,
             threat_limit: 2,
-            defender_vcf_depth: 2,
             max_nodes: None,
             time_ms: None,
         }
