@@ -1,23 +1,69 @@
-# On a tag vX.Y.Z: the desktop app for macOS (Apple silicon), Windows and
-# Linux, with the engine engine.lock.json pins bundled as its sidecar, in a
-# draft Release of that tag; and the web build, published on GitHub Pages
-# (the repository's Pages source must be "GitHub Actions"). A manual run
-# builds both without publishing.
+# Builds the desktop app for macOS (Apple silicon), Windows and Linux, with
+# the engine engine.lock.json pins bundled as its sidecar, and the web build.
+#
+# With a tag vX.Y.Z (started by release-plz.yml with `tag`, or on a tag pushed
+# by hand), the builds are uploaded to that tag's release, a draft (release-plz
+# creates it; for a tag pushed by hand it is created here), which is then
+# published, and the web build is deployed to GitHub Pages (the repository's
+# Pages source must be "GitHub Actions"). A manual run without `tag` builds
+# both without publishing.
 name: release
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and publish (vX.Y.Z); empty to only build
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
+  TAG: ${{ inputs.tag || (github.ref_type == 'tag' && github.ref_name) || '' }}
 
 jobs:
+  # The draft release of $TAG, after checking the tag against the version.
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      release-id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG || github.sha }}
+          persist-credentials: false
+      - name: Check the tag matches the version in Cargo.toml
+        if: env.TAG != ''
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "quintet-ai-gui") | .version')"
+          if [ "v$version" != "$TAG" ]; then
+            echo "::error::tag $TAG does not match the version in Cargo.toml, $version"
+            exit 1
+          fi
+      - id: release
+        if: env.TAG != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          id="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq "[.[] | select(.tag_name == \"$TAG\")][0].id // empty")"
+          if [ -z "$id" ]; then
+            id="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="quintet-ai GUI $TAG" \
+              -F draft=true -F generate_release_notes=true --jq .id)"
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   desktop:
+    needs: prepare
     permissions:
       contents: write
     strategy:
@@ -28,6 +74,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ env.TAG || github.sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -66,10 +113,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: app
-          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: quintet-ai GUI ${{ github.ref_name }}
-          releaseBody: The desktop app (with the engine bundled) and the web build.
-          releaseDraft: true
+          # Empty without a tag: the app is built but not uploaded.
+          releaseId: ${{ needs.prepare.outputs.release-id }}
 
   web:
     runs-on: ubuntu-latest
@@ -78,6 +123,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ env.TAG || github.sha }}
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -95,8 +141,8 @@ jobs:
           path: app/dist
 
   pages:
-    needs: web
-    if: github.ref_type == 'tag'
+    needs: [prepare, web, desktop]
+    if: needs.prepare.outputs.release-id != ''
     permissions:
       pages: write
       id-token: write
@@ -108,3 +154,18 @@ jobs:
       - uses: actions/configure-pages@v6
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  publish:
+    needs: [prepare, desktop, pages]
+    if: needs.prepare.outputs.release-id != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_ID: ${{ needs.prepare.outputs.release-id }}
+        run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -F draft=false -f make_latest=true --silent

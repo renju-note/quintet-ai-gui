@@ -1,3 +1,15 @@
+# The root package is the unit release-plz releases (release-plz.toml): its
+# files are everything outside the crates (the frontend, scripts,
+# engine.lock.json, ...), and release-plz.toml adds the crates' commits.
+[package]
+name = "quintet-ai-gui"
+description = "The release unit of the quintet-ai GUI (see release-plz.toml)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
 [workspace]
 resolver = "3"
 members = [
@@ -8,13 +20,18 @@ members = [
 ]
 # The Tauri host needs WebKitGTK on Linux and the wasm bindings the wasm32
 # target: `cargo build`, `test` and `clippy` stay self-contained without them.
+# The root package is one so that `cargo package --list` at the root, which
+# release-plz runs, lists its files.
 default-members = [
+    ".",
     "crates/protocol",
     "crates/app-core",
 ]
 
 [workspace.package]
-version = "0.0.0-dev"
+# The app version: Tauri takes it from quintet-ai-tauri, which inherits it.
+# release-plz bumps it in the release PR.
+version = "0.1.5"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/renju-note/quintet-ai-gui"
