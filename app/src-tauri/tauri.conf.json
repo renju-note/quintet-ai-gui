@@ -1,7 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "quintet-ai",
-  "version": "0.1.4",
   "identifier": "com.renju-note.quintet-ai",
   "build": {
     "beforeDevCommand": "pnpm fetch-engine && pnpm dev",

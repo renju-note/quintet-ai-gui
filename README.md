@@ -65,6 +65,10 @@ cargo test
 - Desktop: `--moves H8,I9,...`, `--open FILE`, `--external CMD`, `--preset NAME`, `--overlay NAME`.
 - Browser: `?moves=H8,I9,G7&preset=5s&overlay=eval`.
 
+## Releasing
+
+Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → Run workflow). It opens, or updates, a release PR that bumps the version in `Cargo.toml`, adds the commits since the last `vX.Y.Z` tag to [`CHANGELOG.md`](CHANGELOG.md) and points `engine.lock.json` at the latest engine release. Merging it tags `vX.Y.Z`; the `release` workflow then builds the desktop app with that engine, uploads it to the tag's release, publishes the release and deploys the web build to GitHub Pages. See [`release-plz.toml`](release-plz.toml).
+
 ## License
 
 MIT ([LICENSE](LICENSE)). The engine's releases carry the licences of what it is built from (`THIRD-PARTY-LICENSES.txt`).

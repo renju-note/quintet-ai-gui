@@ -1,0 +1,106 @@
+# Release with release-plz (see release-plz.toml). Its release and release PR
+# are made with GITHUB_TOKEN, which starts no other workflow: CI does not run
+# on the release PR, and the tag it pushes does not fire release.yml's `push`
+# trigger. So the release job starts release.yml itself, through
+# workflow_dispatch, which GITHUB_TOKEN may do.
+#
+# - release: on every push to main. It releases only when the pushed commit
+#   is a merged release PR (release_always = false), and does nothing
+#   otherwise: it tags `vX.Y.Z`, creates its draft release and starts
+#   release.yml, which builds the app, uploads it to the release, publishes
+#   the release and deploys the web build.
+# - release-pr: only when this workflow is run by hand (Actions > Release-plz
+#   > Run workflow, on main). It opens the release PR, or updates the open
+#   one, with every commit since the last `vX.Y.Z` tag, and adds a commit
+#   that points engine.lock.json at the latest engine release
+#   (`engine-vX.Y.Z`), so that the release bundles it. Run it again to add
+#   commits merged, or an engine released, after that.
+name: Release-plz
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  release:
+    if: github.repository_owner == 'renju-note' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write # to start release.yml
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dtolnay/rust-toolchain@stable
+    - id: release-plz
+      uses: release-plz/action@v0.5
+      with:
+        command: release
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - name: Build and publish the release
+      if: steps.release-plz.outputs.releases_created == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        RELEASES: ${{ steps.release-plz.outputs.releases }}
+      run: |
+        tag="$(echo "$RELEASES" | jq -r '.[0].tag')"
+        gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref "$tag" -f tag="$tag"
+  release-pr:
+    if: >-
+      github.repository_owner == 'renju-note' &&
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    concurrency:
+      group: release-plz-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+    - uses: dtolnay/rust-toolchain@stable
+    - id: release-plz
+      uses: release-plz/action@v0.5
+      with:
+        command: release-pr
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - id: engine
+      name: The latest engine
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: node scripts/update-engine-lock.mjs >> "$GITHUB_OUTPUT"
+    # Committed with the contents API, as github-actions[bot]: release-plz
+    # still treats the PR as its own (no other contributor) and rebuilds it
+    # from main on the next run, when this step adds the commit again.
+    - name: Point engine.lock.json at the latest engine in the release PR
+      if: steps.engine.outputs.changed == 'true' && steps.release-plz.outputs.pr != ''
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PR: ${{ steps.release-plz.outputs.pr }}
+        VERSION: ${{ steps.engine.outputs.version }}
+      run: |
+        branch="$(echo "$PR" | jq -r '.head_branch')"
+        sha="$(gh api "repos/$GITHUB_REPOSITORY/contents/engine.lock.json?ref=$branch" --jq .sha)"
+        gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/engine.lock.json" \
+          -f branch="$branch" \
+          -f sha="$sha" \
+          -f message="Use engine $VERSION" \
+          -f content="$(base64 -w0 engine.lock.json)" \
+          --silent
+        echo "Release PR $(echo "$PR" | jq -r '.html_url') bundles engine $VERSION."
+    - name: No release PR for a new engine alone
+      if: steps.engine.outputs.changed == 'true' && steps.release-plz.outputs.pr == ''
+      env:
+        VERSION: ${{ steps.engine.outputs.version }}
+      run: |
+        echo "::warning::Engine $VERSION is newer than engine.lock.json, but there is nothing else to release: merge its \"Use engine $VERSION\" PR and run this workflow again."

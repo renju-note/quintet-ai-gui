@@ -1,0 +1,40 @@
+# release-plz (https://release-plz.dev): running
+# .github/workflows/release-plz.yml by hand on main opens or updates a release
+# PR that bumps the version in Cargo.toml, updates CHANGELOG.md with the
+# commits since the last `vX.Y.Z` tag and points engine.lock.json at the
+# latest engine release. Merging that PR tags `vX.Y.Z` and creates a draft
+# GitHub release; release-plz.yml then starts release.yml, which builds the
+# desktop app and the web build and publishes both.
+[workspace]
+# Not on crates.io: read the current version from the `vX.Y.Z` tags.
+git_only = true
+# Release only when a release PR is merged, not on every push to main.
+release_always = false
+# cargo-semver-checks needs a published baseline.
+semver_check = false
+# Only the root package is released; the crates share its version
+# (version.workspace) and are not tagged on their own.
+release = false
+git_release_enable = false
+git_tag_enable = false
+changelog_update = false
+
+# The release unit: the repository outside the crates, plus the crates'
+# commits through changelog_include.
+[[package]]
+name = "quintet-ai-gui"
+release = true
+changelog_update = true
+changelog_path = "CHANGELOG.md"
+changelog_include = [
+    "quintet-ai-protocol",
+    "quintet-ai-app-core",
+    "quintet-ai-wasm",
+    "quintet-ai-tauri",
+]
+git_tag_enable = true
+git_tag_name = "v{{ version }}"
+git_release_enable = true
+git_release_name = "quintet-ai GUI v{{ version }}"
+# release.yml uploads the builds and publishes it.
+git_release_draft = true
