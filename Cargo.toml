@@ -20,7 +20,10 @@ members = [
 ]
 # The Tauri host needs WebKitGTK on Linux and the wasm bindings the wasm32
 # target: `cargo build`, `test` and `clippy` stay self-contained without them.
+# The root package is one so that `cargo package --list` at the root, which
+# release-plz runs, lists its files.
 default-members = [
+    ".",
     "crates/protocol",
     "crates/app-core",
 ]
@@ -28,7 +31,7 @@ default-members = [
 [workspace.package]
 # The app version: Tauri takes it from quintet-ai-tauri, which inherits it.
 # release-plz bumps it in the release PR.
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/renju-note/quintet-ai-gui"

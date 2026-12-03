@@ -12,18 +12,20 @@ git_only = true
 release_always = false
 # cargo-semver-checks needs a published baseline.
 semver_check = false
-# Only the root package is released; the crates share its version
-# (version.workspace) and are not tagged on their own.
-release = false
+# Only the root package is tagged and released. The crates share its version
+# (version.workspace) and take part only so that their commits reach its
+# changelog (changelog_include): no tag, release, changelog or publishing.
+publish = false
 git_release_enable = false
 git_tag_enable = false
+# The crates read their last release from the root package's tags too.
+git_tag_name = "v{{ version }}"
 changelog_update = false
 
 # The release unit: the repository outside the crates, plus the crates'
 # commits through changelog_include.
 [[package]]
 name = "quintet-ai-gui"
-release = true
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = [
