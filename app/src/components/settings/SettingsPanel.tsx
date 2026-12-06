@@ -90,7 +90,7 @@ function PlayerColumn({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span
           className={cn(
             "size-3.5 shrink-0 rounded-full border border-neutral-500",
@@ -199,7 +199,7 @@ function EngineSection({
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Engine</h3>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -449,7 +449,7 @@ function ParamsSection({
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium">Parameters</h3>
         <span className="text-xs whitespace-nowrap text-muted-foreground">
           {changed === 0 ? "all defaults" : `${changed} changed`}
