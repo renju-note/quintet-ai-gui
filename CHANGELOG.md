@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.5...v0.1.6) - 2026-12-06
+
+### Other
+
+- Add shortest mate option and visualize mate finish segments ([#16](https://github.com/renju-note/quintet-ai-gui/pull/16))
+- Hold moves in Auto mode when player has no time limit ([#15](https://github.com/renju-note/quintet-ai-gui/pull/15))
+- Replace engine side toggles with an Auto / Play / Stop toolbar ([#14](https://github.com/renju-note/quintet-ai-gui/pull/14))
+- Reuse the chosen external engine when switching back from Default ([#13](https://github.com/renju-note/quintet-ai-gui/pull/13))
+- Use engine 0.3.0 ([#12](https://github.com/renju-note/quintet-ai-gui/pull/12))
+
 ## [0.1.5](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.4...v0.1.5)
 
 ### Other
