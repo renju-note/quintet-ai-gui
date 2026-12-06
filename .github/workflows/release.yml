@@ -7,6 +7,11 @@
 # published, and the web build is deployed to GitHub Pages (the repository's
 # Pages source must be "GitHub Actions"). A manual run without `tag` builds
 # both without publishing.
+#
+# The platforms do not wait on one another: a failed desktop build cancels
+# neither the other builds nor the Pages deployment, and the release is
+# published with the builds that succeeded. "Re-run failed jobs" then builds
+# the failed platform again and uploads it to the published release.
 name: release
 
 on:
@@ -141,7 +146,7 @@ jobs:
           path: app/dist
 
   pages:
-    needs: [prepare, web, desktop]
+    needs: [prepare, web]
     if: needs.prepare.outputs.release-id != ''
     permissions:
       pages: write
@@ -155,9 +160,14 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
+  # Waits for every desktop build, but publishes even if some failed, as long
+  # as at least one uploaded its build.
   publish:
-    needs: [prepare, desktop, pages]
-    if: needs.prepare.outputs.release-id != ''
+    needs: [prepare, desktop]
+    if: >-
+      !cancelled() &&
+      needs.prepare.result == 'success' &&
+      needs.prepare.outputs.release-id != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -166,6 +176,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_ID: ${{ needs.prepare.outputs.release-id }}
+          DESKTOP: ${{ needs.desktop.result }}
         run: |
+          assets="$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" --jq '.assets | length')"
+          if [ "$assets" -eq 0 ]; then
+            echo "::error::no desktop build was uploaded; the release stays a draft"
+            exit 1
+          fi
+          if [ "$DESKTOP" != success ]; then
+            echo "::warning::some desktop builds failed; publishing the release with the $assets assets uploaded"
+          fi
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
             -F draft=false -f make_latest=true --silent
