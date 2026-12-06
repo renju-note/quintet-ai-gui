@@ -32,6 +32,8 @@ import {
   type PointDto,
   type PresetDto,
   type RecordDto,
+  resultWinRate,
+  type SearchResultDto,
 } from "@/engine/types";
 
 interface ThinkingState {
@@ -262,8 +264,10 @@ export function App() {
         return;
       }
 
-      const recordEval = (winRate: number | null, turn: "black" | "white") => {
+      const recordEval = (result: SearchResultDto, a: AnalysisState) => {
+        const winRate = resultWinRate(result, a.root?.analysis);
         if (winRate === null) return;
+        const turn = a.turn;
         const black = turn === "black" ? winRate : 1 - winRate;
         setEvalHistory((prev) => ({ ...prev, [movesKey(moves)]: black }));
       };
@@ -283,7 +287,7 @@ export function App() {
             case "rootMoves":
               return { ...a, rootMoves: report.moves };
             case "progress":
-              recordEval(report.result.winRate, a.turn);
+              recordEval(report.result, a);
               return {
                 ...a,
                 iterations: [
@@ -292,7 +296,7 @@ export function App() {
                 ],
               };
             case "done":
-              recordEval(report.result.winRate, a.turn);
+              recordEval(report.result, a);
               return {
                 ...a,
                 done: { result: report.result, elapsedMs: report.elapsedMs },

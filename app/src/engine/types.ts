@@ -391,6 +391,25 @@ export function opponentOf(turn: PlayerDto): PlayerDto {
   return turn === "black" ? "white" : "black";
 }
 
+/**
+ * The win rate of a search's result for the side to move. A mate found at
+ * the root comes without a value: it counts as a certain win (1), and a
+ * mate threat with no defence as a certain loss (0).
+ */
+export function resultWinRate(
+  result: SearchResultDto,
+  root: RootAnalysisDto | undefined,
+): number | null {
+  if (result.winRate !== null) return result.winRate;
+  if (result.value !== null) {
+    if (result.value >= MATE_BOUND) return 1;
+    if (result.value <= -MATE_BOUND) return 0;
+  }
+  if (root?.mate.status === "found") return 1;
+  if (root?.threat.status === "found" && root.defences.length === 0) return 0;
+  return null;
+}
+
 export function formatValueBare(v: number): string {
   if (v >= MATE_BOUND) {
     return `mate in ${MATE_SCORE - v}`;
@@ -602,6 +621,7 @@ function overlayParts(
       // value: marked `≤`, in grey, and left out of
       // the colour scale; see `dotMoveFn` for the moves drawn as dots.
       const moves = current?.rootMoves ?? [];
+      if (moves.length === 0) return { marks: bestMoveMarks(current, turn) };
       const strength = evalStrengthFn(
         moves.filter((m) => !m.upperBound).map((m) => m.value),
       );
@@ -622,4 +642,32 @@ function overlayParts(
       return { marks };
     }
   }
+}
+
+/**
+ * Without root moves (a search that ended at the root on a mate), the eval
+ * overlay marks the best move alone with the result's win rate.
+ */
+function bestMoveMarks(
+  current: AnalysisState | undefined,
+  turn: PlayerDto,
+): BoardMark[] {
+  const latest = current?.done ?? current?.iterations.at(-1);
+  const best = latest?.result.best;
+  if (!latest || !best) return [];
+  const root = current?.root?.analysis;
+  const rate = resultWinRate(latest.result, root);
+  if (rate === null) return [];
+  const nodes = latest.result.nodes || root?.nodes || 0;
+  return [
+    {
+      point: best,
+      player: turn,
+      text: formatWinRate(rate, false),
+      sub: abbreviateNodes(nodes),
+      strength: 1.0,
+      size: 1.0,
+      dot: false,
+    },
+  ];
 }
