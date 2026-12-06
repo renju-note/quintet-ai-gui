@@ -410,6 +410,59 @@ export function resultWinRate(
   return null;
 }
 
+/** A mate's distance in plies, signed for the side to move: `n` for a mate
+ * in `n`, `-n` for mated in `n`; `null` for a value that is not a mate. */
+export function mateDistance(v: number): number | null {
+  if (v >= MATE_BOUND) return MATE_SCORE - v;
+  if (v <= -MATE_BOUND) return -(MATE_SCORE + v);
+  return null;
+}
+
+/** The plies to the five of a mate quintet found: a line that ends on two
+ * fours or a four whose block is forbidden leaves the block and the five to
+ * play; one with no such end ends on the five itself. */
+function matePlies(path: PointDto[], end: MateEndDto): number {
+  return path.length + (end.kind === "unknown" ? 0 : 2);
+}
+
+/**
+ * The mate distance of a search's result (see `mateDistance`). A mate found
+ * at the root comes without a value: the root's mate, or a mate threat with
+ * no defence, one ply after the side to move's move.
+ */
+export function resultMateDistance(
+  result: SearchResultDto,
+  root: RootAnalysisDto | undefined,
+): number | null {
+  if (result.value !== null) return mateDistance(result.value);
+  if (root?.mate.status === "found") {
+    return matePlies(root.mate.path, root.mate.end);
+  }
+  if (root?.threat.status === "found" && root.defences.length === 0) {
+    return -(matePlies(root.threat.path, root.threat.end) + 1);
+  }
+  return null;
+}
+
+/** A mate distance for a mark: `+M3` to win, `-M2` to lose, `M0` for a
+ * five on the board. */
+export function formatMateDistance(n: number): string {
+  if (n === 0) return "M0";
+  return n > 0 ? `+M${n}` : `-M${-n}`;
+}
+
+/** An eval mark's text: the mate distance for a mate, else the win rate. */
+function evalMarkText(
+  value: number,
+  winRate: number,
+  upperBound: boolean,
+): string {
+  const mate = mateDistance(value);
+  if (mate === null) return formatWinRate(winRate, upperBound);
+  const bare = formatMateDistance(mate);
+  return upperBound ? `≤${bare}` : bare;
+}
+
 export function formatValueBare(v: number): string {
   if (v >= MATE_BOUND) {
     return `mate in ${MATE_SCORE - v}`;
@@ -632,7 +685,7 @@ function overlayParts(
         return {
           point: m.point,
           player: turn,
-          text: dot ? "" : formatWinRate(m.winRate, m.upperBound),
+          text: dot ? "" : evalMarkText(m.value, m.winRate, m.upperBound),
           sub: dot ? "" : abbreviateNodes(m.nodes),
           strength: m.upperBound ? null : strength(m.value),
           size: evalSize(m.nodes, mostNodes),
@@ -646,7 +699,8 @@ function overlayParts(
 
 /**
  * Without root moves (a search that ended at the root on a mate), the eval
- * overlay marks the best move alone with the result's win rate.
+ * overlay marks the best move alone with the result's mate distance, or
+ * else its win rate.
  */
 function bestMoveMarks(
   current: AnalysisState | undefined,
@@ -656,14 +710,21 @@ function bestMoveMarks(
   const best = latest?.result.best;
   if (!latest || !best) return [];
   const root = current?.root?.analysis;
+  const mate = resultMateDistance(latest.result, root);
   const rate = resultWinRate(latest.result, root);
-  if (rate === null) return [];
+  const text =
+    mate !== null
+      ? formatMateDistance(mate)
+      : rate !== null
+        ? formatWinRate(rate, false)
+        : null;
+  if (text === null) return [];
   const nodes = latest.result.nodes || root?.nodes || 0;
   return [
     {
       point: best,
       player: turn,
-      text: formatWinRate(rate, false),
+      text,
       sub: abbreviateNodes(nodes),
       strength: 1.0,
       size: 1.0,
