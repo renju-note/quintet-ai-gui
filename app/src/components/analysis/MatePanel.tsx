@@ -30,6 +30,7 @@ export interface MateForm {
   threatLimit: string;
   maxNodes: string;
   timeSec: string;
+  shortest: boolean;
 }
 
 export const DEFAULT_MATE_FORM: MateForm = {
@@ -40,6 +41,7 @@ export const DEFAULT_MATE_FORM: MateForm = {
   threatLimit: "5",
   maxNodes: "",
   timeSec: "10",
+  shortest: false,
 };
 
 /** The query `form` asks on a position with `turn` to move, or an error. */
@@ -75,6 +77,7 @@ export function mateQueryOf(
     threatLimit: threatLimit as number,
     maxNodes: maxNodes as number | null,
     timeMs: timeMs as number | null,
+    shortest: form.shortest,
   };
 }
 
@@ -117,20 +120,23 @@ export function MatePanel({
 
   return (
     // pt-1 keeps the selected button's ring clear of the tab's scroll edge.
-    // A container: in a narrow tab the attacker buttons drop the colour names.
-    <div className="@container flex flex-col gap-4 pt-1">
+    <div className="flex flex-col gap-4 pt-1">
       <div className="flex flex-col gap-3 text-sm">
         <Row label="Attacker">
           <Segmented
+            equalWidths
             options={[
               {
                 id: "toMove",
-                label: <AttackerLabel player={turn} note="to move" />,
+                label: <AttackerLabel player={turn} text="To move" />,
               },
               {
                 id: "opponent",
                 label: (
-                  <AttackerLabel player={opponentOf(turn)} note="after a pass" />
+                  <AttackerLabel
+                    player={opponentOf(turn)}
+                    text="After a pass"
+                  />
                 ),
               },
             ]}
@@ -144,6 +150,22 @@ export function MatePanel({
             value={form.mode}
             onChange={(mode) => set({ mode })}
           />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={form.shortest}
+                  onChange={(e) => set({ shortest: e.target.checked })}
+                />
+                <span>shortest</span>
+              </label>
+            </TooltipTrigger>
+            <TooltipContent>
+              The mate at the smallest limit; costs further searches
+            </TooltipContent>
+          </Tooltip>
         </Row>
         <Row label="Depths">
           <NumberField
@@ -162,19 +184,19 @@ export function MatePanel({
         </Row>
         <Row label="Budget">
           <NumberField
+            label="seconds"
+            tip="Time limit; empty for none"
+            value={form.timeSec}
+            placeholder="none"
+            onChange={(timeSec) => set({ timeSec })}
+          />
+          <NumberField
             label="nodes"
             tip="Node limit; empty for none"
             value={form.maxNodes}
             placeholder="none"
             wide
             onChange={(maxNodes) => set({ maxNodes })}
-          />
-          <NumberField
-            label="seconds"
-            tip="Time limit; empty for none"
-            value={form.timeSec}
-            placeholder="none"
-            onChange={(timeSec) => set({ timeSec })}
           />
         </Row>
         <div className="flex items-center gap-2">
@@ -321,11 +343,8 @@ function describeLimits(q: MateQueryDto): string {
       : `${q.maxNodes.toLocaleString()} nodes`,
   );
   parts.push(q.timeMs === null ? "no time limit" : `${q.timeMs / 1000} s`);
+  if (q.shortest) parts.push("shortest");
   return parts.join(", ");
-}
-
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function Row({
@@ -345,9 +364,8 @@ function Row({
   );
 }
 
-/** A stone of the attacker's colour, then its name and `note`; in a narrow
- * tab only the stone and `note`. */
-function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
+/** A stone of the attacker's colour, then `text`. */
+function AttackerLabel({ player, text }: { player: PlayerDto; text: string }) {
   return (
     <>
       <span
@@ -356,11 +374,9 @@ function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
           player === "black" ? "bg-neutral-950" : "bg-neutral-50",
         )}
       />
-      <span>
-        <span className="@max-md:hidden">{capitalize(player)} (</span>
-        {note}
-        <span className="@max-md:hidden">)</span>
-      </span>
+      {/* Fills the rest of the button: the stone at its left, the text
+          centred in what is left. */}
+      <span className="flex-1 text-center">{text}</span>
     </>
   );
 }
@@ -368,14 +384,22 @@ function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
 function Segmented<T extends string>({
   options,
   value,
+  equalWidths,
   onChange,
 }: {
   options: { id: T; label: React.ReactNode }[];
   value: T;
+  /** All the buttons as wide as the widest. */
+  equalWidths?: boolean;
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div
+      className={cn(
+        "gap-1",
+        equalWidths ? "grid auto-cols-fr grid-flow-col" : "flex flex-wrap",
+      )}
+    >
       {options.map((o) => (
         <Button
           key={o.id}
@@ -417,7 +441,7 @@ function NumberField({
             disabled && "text-muted-foreground opacity-50",
           )}
         >
-          <span>{label}</span>
+          <span className="font-mono">{label}</span>
           <Input
             className={cn("h-8 text-right font-mono", wide ? "w-28" : "w-14")}
             inputMode="numeric"

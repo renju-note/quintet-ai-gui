@@ -138,6 +138,8 @@ export interface MateQueryDto {
   threatLimit: number;
   maxNodes: number | null;
   timeMs: number | null;
+  /** The mate proven at the smallest limit, at the cost of further searches. */
+  shortest: boolean;
 }
 
 /** A finished quintet call, kept with the position it was asked on. */
@@ -511,6 +513,89 @@ export function formatMateEnd(e: MateEndDto): string {
   }
 }
 
+/** A straight run of stones on the board, from one end point to the other. */
+export interface BoardSegment {
+  from: PointDto;
+  to: PointDto;
+}
+
+const LINE_DIRECTIONS: [number, number][] = [
+  [1, 0],
+  [0, 1],
+  [1, 1],
+  [1, -1],
+];
+
+/**
+ * Where the mate of `path` (played from `stones`, `attacker` first) ends in
+ * a straight four or a five: the straight four, from one empty end to the
+ * other, when its two fours make one, else each five the attacker can make
+ * (with the last move of `path`, or at the end's points).
+ */
+export function mateFinishSegments(
+  stones: StoneDto[],
+  path: PointDto[],
+  attacker: PlayerDto,
+  end: MateEndDto,
+): BoardSegment[] {
+  const key = (x: number, y: number) => `${x},${y}`;
+  const board = new Map<string, PlayerDto>();
+  for (const s of stones) board.set(key(s.point.x, s.point.y), s.player);
+  path.forEach((p, i) =>
+    board.set(key(p.x, p.y), i % 2 === 0 ? attacker : opponentOf(attacker)),
+  );
+  const isAttacker = (x: number, y: number) =>
+    board.get(key(x, y)) === attacker;
+
+  /** The fives through `p`, with an attacker's stone there. */
+  const fivesAt = (p: PointDto): BoardSegment[] =>
+    LINE_DIRECTIONS.flatMap(([dx, dy]) => {
+      let back = 0;
+      while (isAttacker(p.x - (back + 1) * dx, p.y - (back + 1) * dy)) back++;
+      let ahead = 0;
+      while (isAttacker(p.x + (ahead + 1) * dx, p.y + (ahead + 1) * dy)) {
+        ahead++;
+      }
+      if (back + ahead + 1 < 5) return [];
+      return [
+        {
+          from: { x: p.x - back * dx, y: p.y - back * dy },
+          to: { x: p.x + ahead * dx, y: p.y + ahead * dy },
+        },
+      ];
+    });
+
+  switch (end.kind) {
+    case "unknown": {
+      // The path's last move, the attacker's, makes the five.
+      const last = path.at(-1);
+      return last && path.length % 2 === 1 ? fivesAt(last) : [];
+    }
+    case "forbidden":
+      return fivesAt(end.point);
+    case "fours": {
+      const { first, second } = end;
+      for (const [dx, dy] of LINE_DIRECTIONS) {
+        for (const sign of [1, -1]) {
+          const ux = dx * sign;
+          const uy = dy * sign;
+          if (second.x - first.x !== 5 * ux || second.y - first.y !== 5 * uy) {
+            continue;
+          }
+          const inner = [1, 2, 3, 4].map((k) => ({
+            x: first.x + k * ux,
+            y: first.y + k * uy,
+          }));
+          if (inner.every((q) => isAttacker(q.x, q.y))) {
+            return [{ from: first, to: second }];
+          }
+        }
+      }
+      return [...fivesAt(first), ...fivesAt(second)];
+    }
+  }
+}
+
 export function formatMateAnswer(m: MateAnswerDto): string {
   if (m.status === "found") {
     return `found, ${m.path.length} moves: ${pointsToNotation(m.path)}`;
@@ -619,10 +704,6 @@ export interface OverlayContent {
   marks: BoardMark[];
 }
 
-/**
- * What `overlay` draws. `mateRun` is the quintet call on this position, if
- * any: the Mate overlay prefers its line to the search's root mate.
- */
 /** What the board shows: `overlay`, or in its place the mate of `mateRun`
  * (hovered or pinned in the Mate tab) when one is given and found. */
 export function computeOverlayContent(

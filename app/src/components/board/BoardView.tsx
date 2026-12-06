@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
-import type { BoardMark, PlayerDto, PointDto, StoneDto } from "@/engine/types";
+import type {
+  BoardMark,
+  BoardSegment,
+  PlayerDto,
+  PointDto,
+  StoneDto,
+} from "@/engine/types";
 
 const BOARD_SIZE = 15;
 const CELL = 40;
@@ -23,6 +29,9 @@ export interface BoardViewProps {
   lineFirst: PlayerDto;
   lineStart: number;
   highlightFirst: boolean;
+  /** Runs struck through in the colour of the line's first move: where a
+   * mate on the board ends in a straight four or a five. */
+  finish: BoardSegment[];
   marks: BoardMark[];
   hoverStone: PlayerDto | null;
   /** A point to point out (a hovered candidate), with the stone that would go there. */
@@ -53,6 +62,7 @@ export function BoardView({
   lineFirst,
   lineStart,
   highlightFirst,
+  finish,
   marks,
   hoverStone,
   focus,
@@ -327,6 +337,26 @@ export function BoardView({
             );
           })}
         </g>
+
+        {/* A mate's straight four or five */}
+        {finish.length > 0 && (
+          <g
+            stroke="rgba(160, 112, 240, 0.6)"
+            strokeWidth={CELL * 0.2}
+            strokeLinecap="round"
+            pointerEvents="none"
+          >
+            {finish.map((seg) => (
+              <line
+                key={`finish-${seg.from.x}-${seg.from.y}-${seg.to.x}-${seg.to.y}`}
+                x1={posX(seg.from.x)}
+                y1={posY(seg.from.y)}
+                x2={posX(seg.to.x)}
+                y2={posY(seg.to.y)}
+              />
+            ))}
+          </g>
+        )}
 
         {/* Evaluation / candidate marks */}
         <g pointerEvents="none">

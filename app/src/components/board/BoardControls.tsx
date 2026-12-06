@@ -59,6 +59,8 @@ export interface BoardControlsProps {
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
+  /** The overlay is not shown (the Mate tab draws its own): its menu is off. */
+  overlayDisabled: boolean;
   /** Auto mode: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays in Auto mode (not set to Manual). */
@@ -90,6 +92,7 @@ export function BoardControls({
   presets,
   preset,
   overlay,
+  overlayDisabled,
   autoPlaying,
   engineSides,
   canPlayNow,
@@ -351,19 +354,33 @@ export function BoardControls({
 
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
-            <Popover open={overlayOpen} onOpenChange={setOverlayOpen}>
+            <Popover
+              open={overlayOpen && !overlayDisabled}
+              onOpenChange={setOverlayOpen}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="max-w-full">
-                      <span className="truncate">
-                        {OVERLAY_LABELS[overlay]}
-                      </span>
-                      <ChevronUp />
-                    </Button>
-                  </PopoverTrigger>
+                  {/* A span keeps the tooltip while the button is disabled. */}
+                  <span className="flex max-w-full">
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="max-w-full"
+                        disabled={overlayDisabled}
+                      >
+                        <span className="truncate">
+                          {OVERLAY_LABELS[overlay]}
+                        </span>
+                        <ChevronUp />
+                      </Button>
+                    </PopoverTrigger>
+                  </span>
                 </TooltipTrigger>
-                <TooltipContent>On the board</TooltipContent>
+                <TooltipContent>
+                  {overlayDisabled
+                    ? "On the board: not shown in the Mate tab"
+                    : "On the board"}
+                </TooltipContent>
               </Tooltip>
               <PopoverContent align="end" side="top">
                 <div className="flex flex-col gap-1">
