@@ -533,7 +533,8 @@ export function App() {
       !thinkingRef.current &&
       !inFlightMoveRef.current &&
       enginePlays[sideIdx] &&
-      enginePlaysRef.current[sideIdx]
+      enginePlaysRef.current[sideIdx] &&
+      !players[sideIdx].manual
     ) {
       const name = engineDisplayName(players[sideIdx]);
       const existing = analyses.find(
@@ -556,6 +557,14 @@ export function App() {
     startSearch,
     thinking,
   ]);
+
+  // A colour switched to Manual while the engine searches for it: stop.
+  useEffect(() => {
+    const t = thinkingRef.current;
+    if (t?.autoPlay && players[sideIndex(t.turn)].manual) {
+      void stopSearch();
+    }
+  }, [players, stopSearch]);
 
   // Keyboard navigation shortcuts.
   useEffect(() => {
@@ -606,8 +615,27 @@ export function App() {
     setMatePinned(false);
   };
 
+  const autoPlaying = enginePlays[0] && enginePlays[1];
+  /** The colours the engine plays in Auto mode: those not set to Manual. */
+  const engineSides: [boolean, boolean] = [
+    !players[0].manual,
+    !players[1].manual,
+  ];
+
+  /** In Auto mode, the best move so far of the engine to move: its finished
+   * search's, or else its latest iteration's. */
+  const playNowMove = useMemo(() => {
+    if (!autoPlaying || game.outcome !== null) return null;
+    const player = players[sideIndex(game.turn)];
+    if (player.manual) return null;
+    const name = engineDisplayName(player);
+    const a = analyses.find((x) => x.engine === name && x.ply === game.ply);
+    return a?.done?.result.best ?? a?.iterations.at(-1)?.result.best ?? null;
+  }, [analyses, autoPlaying, game, players]);
+
   const humanToMove =
-    game.outcome === null && !enginePlays[game.turn === "black" ? 0 : 1];
+    game.outcome === null &&
+    !(enginePlays[sideIndex(game.turn)] && engineSides[sideIndex(game.turn)]);
 
   const handleCopyMoves = async () => {
     const formatted = await client.formatMoves(game.moves);
@@ -697,7 +725,9 @@ export function App() {
                 presets={presets}
                 preset={boardPresetOf(players, presets)}
                 overlay={overlay}
-                enginePlays={enginePlays}
+                autoPlaying={autoPlaying}
+                engineSides={engineSides}
+                canPlayNow={playNowMove !== null}
                 onReset={() => {
                   stopAutoPlay();
                   void stopSearch();
@@ -715,23 +745,23 @@ export function App() {
                 onToggleNumbers={() => setShowNumbers((v) => !v)}
                 onToggleForbiddens={() => setShowForbiddens((v) => !v)}
                 onSelectPreset={(p) =>
+                  // A colour set to Manual stays so.
                   setPlayers((prev) => [
-                    playerFromPreset(p, prev[0].externalCommand),
-                    playerFromPreset(p, prev[1].externalCommand),
+                    {
+                      ...playerFromPreset(p, prev[0].externalCommand),
+                      manual: prev[0].manual,
+                    },
+                    {
+                      ...playerFromPreset(p, prev[1].externalCommand),
+                      manual: prev[1].manual,
+                    },
                   ])
                 }
                 onSelectCustom={() => changeTab("settings")}
-                onToggleEngineSide={(idx) =>
-                  setEnginePlays((prev) =>
-                    idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]],
-                  )
-                }
-                onToggleAuto={() => {
-                  if (enginePlays[0] && enginePlays[1]) {
-                    stopAutoPlay();
-                  } else {
-                    setEnginePlays([true, true]);
-                  }
+                onStartAuto={() => setEnginePlays([true, true])}
+                onStopAuto={stopAutoPlay}
+                onPlayNow={() => {
+                  if (playNowMove) void applyPlayMove(playNowMove);
                 }}
                 onSelectOverlay={setOverlay}
               />

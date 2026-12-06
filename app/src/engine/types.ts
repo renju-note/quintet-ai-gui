@@ -203,6 +203,9 @@ export function parseQaiLine(line: string): QaiMessage | null {
 /** What one colour plays with when the engine moves for it. */
 export interface PlayerSettings {
   engine: EngineKind;
+  /** A person plays this colour, also in Auto mode; `engine` and the rest
+   * are kept for switching back. */
+  manual?: boolean;
   /** Kept while the built-in engine is selected, for switching back. */
   externalCommand: string;
   /** Time control: full turn, the share AlphaBeta uses, and a node cap;
@@ -277,17 +280,19 @@ function sameParams(a: ParamOverrides, b: ParamOverrides): boolean {
   );
 }
 
-/** The preset both players are, or `null` for "Custom". */
+/** The preset both players are, or `null` for "Custom". A colour set to
+ * Manual counts only when both are. */
 export function boardPresetOf(
   players: [PlayerSettings, PlayerSettings],
   presets: PresetDto[],
 ): PresetDto | null {
+  const engines = players.filter((s) => !s.manual);
+  const counted = engines.length > 0 ? engines : players;
   return (
-    [timePresetOf(players[0], presets), timePresetOf(players[1], presets)]
+    counted
+      .map((s) => timePresetOf(s, presets))
       .filter((p): p is PresetDto => p !== null)
-      .find(
-        (p) => isPresetPlayer(players[0], p) && isPresetPlayer(players[1], p),
-      ) ?? null
+      .find((p) => counted.every((s) => isPresetPlayer(s, p))) ?? null
   );
 }
 

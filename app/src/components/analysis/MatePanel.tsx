@@ -117,15 +117,21 @@ export function MatePanel({
 
   return (
     // pt-1 keeps the selected button's ring clear of the tab's scroll edge.
-    <div className="flex flex-col gap-4 pt-1">
+    // A container: in a narrow tab the attacker buttons drop the colour names.
+    <div className="@container flex flex-col gap-4 pt-1">
       <div className="flex flex-col gap-3 text-sm">
         <Row label="Attacker">
           <Segmented
             options={[
-              { id: "toMove", label: `${capitalize(turn)} (to move)` },
+              {
+                id: "toMove",
+                label: <AttackerLabel player={turn} note="to move" />,
+              },
               {
                 id: "opponent",
-                label: `${capitalize(opponentOf(turn))} (after a pass)`,
+                label: (
+                  <AttackerLabel player={opponentOf(turn)} note="after a pass" />
+                ),
               },
             ]}
             value={form.attacker}
@@ -339,12 +345,32 @@ function Row({
   );
 }
 
+/** A stone of the attacker's colour, then its name and `note`; in a narrow
+ * tab only the stone and `note`. */
+function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
+  return (
+    <>
+      <span
+        className={cn(
+          "size-3.5 shrink-0 rounded-full border border-neutral-500",
+          player === "black" ? "bg-neutral-950" : "bg-neutral-50",
+        )}
+      />
+      <span>
+        <span className="@max-md:hidden">{capitalize(player)} (</span>
+        {note}
+        <span className="@max-md:hidden">)</span>
+      </span>
+    </>
+  );
+}
+
 function Segmented<T extends string>({
   options,
   value,
   onChange,
 }: {
-  options: { id: T; label: string }[];
+  options: { id: T; label: React.ReactNode }[];
   value: T;
   onChange: (v: T) => void;
 }) {
