@@ -1,12 +1,13 @@
 //! The Mate tab: one direct call of quintet's mate solver
-//! ([`quintet::mate::solve_with_budget`]) on the GUI's position, with every
-//! knob quintet takes exposed as it is.
+//! ([`quintet::mate::solve_path_with_budget`]) on the GUI's position, with
+//! quintet's knobs exposed as they are. The path always has its redundant
+//! fours dropped; `shortest` is the caller's choice.
 //!
 //! Nothing of an engine is in between: the answer is the one quintet gives
 //! for these limits, on a fresh solver.
 
 use quintet::board::Board;
-use quintet::mate::{NodeBudget, SolveLimits, SolveMode, solve_with_budget};
+use quintet::mate::{NodeBudget, PathOptions, SolveLimits, SolveMode, solve_path_with_budget};
 use serde::{Deserialize, Serialize};
 
 use crate::protocol::{MateAnswerDto, PlayerDto};
@@ -52,11 +53,20 @@ pub struct MateQueryDto {
     pub max_nodes: Option<u64>,
     /// `None` for no time limit; the caller turns it into `stop`.
     pub time_ms: Option<u64>,
+    /// Report the mate proven at the smallest limit (quintet's
+    /// [`PathOptions::shortest`]), at the cost of further searches.
+    pub shortest: bool,
 }
 
 impl MateQueryDto {
     fn limits(&self) -> SolveLimits {
         SolveLimits::new(self.limit).with_threat_limit(self.threat_limit)
+    }
+
+    fn path_options(&self) -> PathOptions {
+        PathOptions::new()
+            .with_shortest(self.shortest)
+            .with_drop_redundant_four(true)
     }
 }
 
@@ -68,11 +78,12 @@ pub fn solve(board: &Board, query: &MateQueryDto, stop: &dyn Fn() -> bool) -> (M
         None => NodeBudget::unlimited(),
     };
     let mut budget = budget.with_stop(stop);
-    let outcome = solve_with_budget(
+    let outcome = solve_path_with_budget(
         query.mode.to_mode(),
         board,
         query.attacker.to_player(),
         query.limits(),
+        query.path_options(),
         &mut budget,
     );
     (MateAnswerDto::from(&outcome), budget.nodes())
@@ -98,6 +109,22 @@ mod tests {
     }
 
     #[test]
+    fn shortest_reports_the_mate_at_the_smallest_limit() {
+        // A VCF of three moves that DFS finds first, and a straight four.
+        let board: Board = "F10,G9,G10,G11,H5,H8,J10,K5,L5/D7,D9,D10,E11,I8,J6,J11,L4,L7"
+            .parse()
+            .unwrap();
+        let mut q = query(SolveModeDto::Vcf, PlayerDto::Black, 5);
+        let length = |q: &MateQueryDto| match solve(&board, q, &|| false).0 {
+            MateAnswerDto::Found { path, .. } => path.len(),
+            answer => panic!("expected a VCF, got {answer:?}"),
+        };
+        assert_eq!(length(&q), 3);
+        q.shortest = true;
+        assert_eq!(length(&q), 1);
+    }
+
+    #[test]
     fn tells_none_from_unknown() {
         let board: Board = "H8,I9".parse().unwrap();
         let q = query(SolveModeDto::Vcf, PlayerDto::White, 5);
@@ -114,6 +141,7 @@ mod tests {
             threat_limit: 2,
             max_nodes: None,
             time_ms: None,
+            shortest: false,
         }
     }
 }

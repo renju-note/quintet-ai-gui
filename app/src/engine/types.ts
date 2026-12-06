@@ -138,6 +138,8 @@ export interface MateQueryDto {
   threatLimit: number;
   maxNodes: number | null;
   timeMs: number | null;
+  /** The mate proven at the smallest limit, at the cost of further searches. */
+  shortest: boolean;
 }
 
 /** A finished quintet call, kept with the position it was asked on. */

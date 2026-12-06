@@ -30,6 +30,7 @@ export interface MateForm {
   threatLimit: string;
   maxNodes: string;
   timeSec: string;
+  shortest: boolean;
 }
 
 export const DEFAULT_MATE_FORM: MateForm = {
@@ -40,6 +41,7 @@ export const DEFAULT_MATE_FORM: MateForm = {
   threatLimit: "5",
   maxNodes: "",
   timeSec: "10",
+  shortest: false,
 };
 
 /** The query `form` asks on a position with `turn` to move, or an error. */
@@ -75,6 +77,7 @@ export function mateQueryOf(
     threatLimit: threatLimit as number,
     maxNodes: maxNodes as number | null,
     timeMs: timeMs as number | null,
+    shortest: form.shortest,
   };
 }
 
@@ -147,6 +150,22 @@ export function MatePanel({
             value={form.mode}
             onChange={(mode) => set({ mode })}
           />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <label className="flex items-center gap-1.5">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={form.shortest}
+                  onChange={(e) => set({ shortest: e.target.checked })}
+                />
+                <span>shortest</span>
+              </label>
+            </TooltipTrigger>
+            <TooltipContent>
+              The mate at the smallest limit; costs further searches
+            </TooltipContent>
+          </Tooltip>
         </Row>
         <Row label="Depths">
           <NumberField
@@ -324,6 +343,7 @@ function describeLimits(q: MateQueryDto): string {
       : `${q.maxNodes.toLocaleString()} nodes`,
   );
   parts.push(q.timeMs === null ? "no time limit" : `${q.timeMs / 1000} s`);
+  if (q.shortest) parts.push("shortest");
   return parts.join(", ");
 }
 
