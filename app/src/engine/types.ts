@@ -25,6 +25,8 @@ export interface GameSnapshotDto {
   turn: PlayerDto;
   lastMove: PointDto | null;
   forbiddens: PointDto[];
+  /** The side to move's only move, blocking the opponent's four. */
+  fourBlock: PointDto | null;
   outcome: OutcomeDto | null;
   canUndo: boolean;
   canRedo: boolean;
@@ -672,12 +674,15 @@ function makeStrengthFn(values: number[]): (v: number) => number {
  * Which root moves the eval overlay draws as bare dots, and the candidate
  * table leaves out: with `multipv`, a move with at most half the best win
  * rate among the moves with at least a twentieth of the most nodes; without,
- * one with at most a twentieth of the most nodes.
+ * one with at most a twentieth of the most nodes; none when every move is
+ * mated.
  */
 export function dotMoveFn(
   moves: RootMoveDto[],
   multipv: boolean,
 ): (m: RootMoveDto) => boolean {
+  // When every move is mated, none is better than another: all are shown.
+  if (allMated(moves)) return () => false;
   const mostNodes = moves.reduce((acc, m) => Math.max(acc, m.nodes), 0);
   if (multipv) {
     const bestRate = moves
@@ -686,6 +691,11 @@ export function dotMoveFn(
     return (m) => m.winRate <= bestRate / 2;
   }
   return (m) => m.nodes * 20 <= mostNodes;
+}
+
+/** Whether there are root moves and every one of them is mated. */
+function allMated(moves: RootMoveDto[]): boolean {
+  return moves.length > 0 && moves.every((m) => m.value <= -MATE_BOUND);
 }
 
 /** The candidate table's order: by win rate with `multipv`, else by nodes. */
@@ -705,12 +715,14 @@ export interface OverlayContent {
 }
 
 /** What the board shows: `overlay`, or in its place the mate of `mateRun`
- * (hovered or pinned in the Mate tab) when one is given and found. */
+ * (hovered or pinned in the Mate tab) when one is given and found.
+ * `fourBlock` is the position's move that blocks the opponent's four. */
 export function computeOverlayContent(
   overlay: BoardOverlay,
   current: AnalysisState | undefined,
   mateRun: MateRun | undefined,
   turn: PlayerDto,
+  fourBlock: PointDto | null,
 ): OverlayContent {
   if (mateRun?.answer.status === "found") {
     return {
@@ -719,7 +731,12 @@ export function computeOverlayContent(
       lineFirst: mateRun.query.attacker,
     };
   }
-  const { line, marks, lineFirst } = overlayParts(overlay, current, turn);
+  const { line, marks, lineFirst } = overlayParts(
+    overlay,
+    current,
+    turn,
+    fourBlock,
+  );
   return { line: line ?? [], marks: marks ?? [], lineFirst: lineFirst ?? turn };
 }
 
@@ -727,6 +744,7 @@ function overlayParts(
   overlay: BoardOverlay,
   current: AnalysisState | undefined,
   turn: PlayerDto,
+  fourBlock: PointDto | null,
 ): Partial<OverlayContent> {
   const root = current?.root?.analysis;
   switch (overlay) {
@@ -751,6 +769,23 @@ function overlayParts(
       return { marks };
     }
     case "eval": {
+      // A move that blocks the opponent's four is the only move: once the
+      // position is analysed, marked in full size, without a value.
+      if (fourBlock && current) {
+        return {
+          marks: [
+            {
+              point: fourBlock,
+              player: turn,
+              text: "",
+              sub: "",
+              strength: 1.0,
+              size: 1.0,
+              dot: false,
+            },
+          ],
+        };
+      }
       // A move that only failed to beat the best has an upper bound for a
       // value: marked `≤`, in grey, and left out of
       // the colour scale; see `dotMoveFn` for the moves drawn as dots.
@@ -761,6 +796,9 @@ function overlayParts(
       );
       const mostNodes = moves.reduce((acc, m) => Math.max(acc, m.nodes), 0);
       const isDot = dotMoveFn(moves, current?.multipv ?? false);
+      // When every move is mated, all are labelled, in the smallest size
+      // a labelled mark takes.
+      const mated = allMated(moves);
       const marks: BoardMark[] = moves.map((m) => {
         const dot = isDot(m);
         return {
@@ -769,7 +807,7 @@ function overlayParts(
           text: dot ? "" : evalMarkText(m.value, m.winRate, m.upperBound),
           sub: dot ? "" : abbreviateNodes(m.nodes),
           strength: m.upperBound ? null : strength(m.value),
-          size: evalSize(m.nodes, mostNodes),
+          size: mated ? EVAL_MIN_SIZE : evalSize(m.nodes, mostNodes),
           dot,
         };
       });

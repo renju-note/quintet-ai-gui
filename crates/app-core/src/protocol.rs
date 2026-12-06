@@ -44,6 +44,9 @@ pub struct GameSnapshotDto {
     pub turn: PlayerDto,
     pub last_move: Option<PointDto>,
     pub forbiddens: Vec<PointDto>,
+    /// The side to move's only move, blocking the opponent's four
+    /// ([`crate::game::Game::four_block`]).
+    pub four_block: Option<PointDto>,
     pub outcome: Option<OutcomeDto>,
     pub can_undo: bool,
     pub can_redo: bool,

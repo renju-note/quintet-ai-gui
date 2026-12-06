@@ -1,6 +1,7 @@
 //! The position on screen: a move list with undo / redo, and the rule facts
 //! the board view needs (whose turn, is it over, which points are
-//! forbidden). The rules are quintet's.
+//! forbidden, where the opponent's four must be blocked). The rules are
+//! quintet's.
 
 use crate::protocol::{GameSnapshotDto, OutcomeDto, PlayerDto, PointDto, StoneDto};
 use quintet::board::{Board, ForbiddenKind, Player, Point, RowKind};
@@ -21,6 +22,8 @@ pub struct Game {
     /// Black's forbidden points in the current position (empty when it
     /// is White's turn or the game is over).
     forbiddens: Vec<(ForbiddenKind, Point)>,
+    /// See [`Self::four_block`].
+    four_block: Option<Point>,
     outcome: Option<Outcome>,
 }
 
@@ -53,6 +56,7 @@ impl Game {
             moves: vec![],
             undone: vec![],
             forbiddens: vec![],
+            four_block: None,
             outcome: None,
         };
         game.refresh();
@@ -73,6 +77,13 @@ impl Game {
 
     pub fn forbiddens(&self) -> &[(ForbiddenKind, Point)] {
         &self.forbiddens
+    }
+
+    /// The move that blocks the opponent's four: the side to move's only
+    /// move, when the opponent has one point to make a five, the side to
+    /// move has none and may play there.
+    pub fn four_block(&self) -> Option<Point> {
+        self.four_block
     }
 
     pub fn is_legal(&self, p: Point) -> bool {
@@ -161,6 +172,7 @@ impl Game {
                 .iter()
                 .map(|&(_, p)| PointDto::from(p))
                 .collect(),
+            four_block: self.four_block.map(PointDto::from),
             outcome: self.outcome.map(OutcomeDto::from),
             can_undo: self.can_undo(),
             can_redo: self.can_redo(),
@@ -207,7 +219,24 @@ impl Game {
         } else {
             vec![]
         };
+        self.four_block = if self.outcome.is_none() {
+            four_block(&self.board, self.turn()).filter(|&p| self.is_legal(p))
+        } else {
+            None
+        };
     }
+}
+
+/// The opponent's only five point, when `r` has none of its own.
+fn four_block(board: &Board, r: Player) -> Option<Point> {
+    if board.rows(r, RowKind::Four).next().is_some() {
+        return None;
+    }
+    let mut eyes = board
+        .rows(r.opponent(), RowKind::Four)
+        .flat_map(|row| row.eyes());
+    let first = eyes.next()?;
+    eyes.all(|p| p == first).then_some(first)
 }
 
 /// The outcome of a position after a move: a five wins for either colour,
@@ -269,6 +298,40 @@ mod tests {
         assert_eq!(g.turn(), Player::Black);
         assert!(g.forbiddens().iter().any(|&(_, q)| q == p("H8")));
         assert!(!g.is_legal(p("H8")));
+    }
+
+    #[test]
+    fn four_block_is_the_opponents_only_five_point() {
+        // Black's four H8-K8, closed at L8 by White.
+        let mut g = Game::from_moves(&["H8", "L8", "I8", "A1", "J8", "A2", "K8"].map(p)).unwrap();
+        assert_eq!(g.four_block(), Some(p("G8")));
+        assert_eq!(g.snapshot().four_block, Some(p("G8").into()));
+        // Blocked: no four is left.
+        g.play(p("G8"));
+        assert_eq!(g.four_block(), None);
+    }
+
+    #[test]
+    fn no_four_block_without_a_single_four() {
+        // The empty board, and a straight four (two five points).
+        assert_eq!(Game::new().four_block(), None);
+        let g = Game::from_moves(&["H8", "A1", "I8", "A2", "J8", "A3", "K8"].map(p)).unwrap();
+        assert_eq!(g.four_block(), None);
+    }
+
+    #[test]
+    fn no_four_block_when_the_side_to_move_has_a_five() {
+        // White's four A1-A4 and Black's four H8-K8, closed at L8: White
+        // makes a five rather than block.
+        let g = Game::from_moves(
+            &[
+                "H8", "L8", "I8", "A1", "J8", "A2", "N1", "A3", "N3", "A4", "K8",
+            ]
+            .map(p),
+        )
+        .unwrap();
+        assert_eq!(g.turn(), Player::White);
+        assert_eq!(g.four_block(), None);
     }
 
     #[test]
