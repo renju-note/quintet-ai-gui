@@ -3,6 +3,7 @@ import {
   ChevronRight,
   ChevronUp,
   Hash,
+  Play,
   Repeat,
   RotateCcw,
   SkipBack,
@@ -41,6 +42,9 @@ import {
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 
+/** Play and Stop share a width so the gap between them sits at the center;
+ * on narrow screens they drop their labels like the navigation buttons. */
+const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
 /** On narrow screens (phones held upright) the labels drop to keep one row. */
 const NAV_BUTTON_CLASS = "w-22 max-sm:w-9 max-sm:px-0";
 const NAV_LABEL_CLASS = "max-sm:sr-only";
@@ -55,7 +59,10 @@ export interface BoardControlsProps {
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
-  enginePlays: [boolean, boolean];
+  /** Auto mode: the engine plays both colours. */
+  autoPlaying: boolean;
+  /** Auto mode has a move ready that Play can make at once. */
+  canPlayNow: boolean;
   onReset: () => void;
   onFirst: () => void;
   onUndo: () => void;
@@ -66,8 +73,10 @@ export interface BoardControlsProps {
   onSelectPreset: (preset: PresetDto) => void;
   /** "Custom": the players' settings are no single preset; opens Settings. */
   onSelectCustom: () => void;
-  onToggleEngineSide: (idx: 0 | 1) => void;
-  onToggleAuto: () => void;
+  onStartAuto: () => void;
+  onStopAuto: () => void;
+  /** Plays the engine's current best move, staying in Auto mode. */
+  onPlayNow: () => void;
   onSelectOverlay: (overlay: BoardOverlay) => void;
 }
 
@@ -79,7 +88,8 @@ export function BoardControls({
   presets,
   preset,
   overlay,
-  enginePlays,
+  autoPlaying,
+  canPlayNow,
   onReset,
   onFirst,
   onUndo,
@@ -89,13 +99,13 @@ export function BoardControls({
   onToggleForbiddens,
   onSelectPreset,
   onSelectCustom,
-  onToggleEngineSide,
-  onToggleAuto,
+  onStartAuto,
+  onStopAuto,
+  onPlayNow,
   onSelectOverlay,
 }: BoardControlsProps) {
   const [presetOpen, setPresetOpen] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
-  const bothAuto = enginePlays[0] && enginePlays[1];
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -209,7 +219,7 @@ export function BoardControls({
         </div>
       </div>
 
-      {/* Row 2: center of Auto button always aligns with the board center */}
+      {/* Row 2: center of the Auto button (or of the Play/Stop pair) aligns with the board center */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center justify-end gap-1">
           <div className="mr-auto flex items-center gap-1">
@@ -270,70 +280,58 @@ export function BoardControls({
               </PopoverContent>
             </Popover>
           </div>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className={enginePlays[0] ? TOGGLE_ACTIVE_CLASS : undefined}
-                onClick={() => onToggleEngineSide(0)}
-                aria-label="Engine plays Black"
-              >
-                <span className="size-4 rounded-full border border-neutral-500 bg-neutral-950" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Engine plays Black</TooltipContent>
-          </Tooltip>
         </div>
 
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="outline"
-              className={
-                bothAuto
-                  ? "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30"
-                  : "border-blue-900/25 bg-blue-900/10 text-blue-950 hover:bg-blue-900/20 hover:text-blue-950 dark:border-blue-400/30 dark:bg-blue-900/35 dark:text-blue-100 dark:hover:bg-blue-900/50 dark:hover:text-blue-100"
-              }
-              onClick={onToggleAuto}
-            >
-              {bothAuto ? (
-                <>
+        {autoPlaying ? (
+          /* The gap between Play and Stop aligns with the board center. */
+          <div className="grid grid-cols-2 gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    AUTO_PAIR_BUTTON_CLASS,
+                    "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:text-green-700 dark:border-green-500/30 dark:bg-green-600/20 dark:text-green-400 dark:hover:bg-green-600/30 dark:hover:text-green-400",
+                  )}
+                  disabled={!canPlayNow}
+                  onClick={onPlayNow}
+                >
+                  <Play className="fill-current" />
+                  <span className={NAV_LABEL_CLASS}>Play</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Play the engine&apos;s current best move</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn(
+                    AUTO_PAIR_BUTTON_CLASS,
+                    "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30",
+                  )}
+                  onClick={onStopAuto}
+                >
                   <Square className="fill-current" />
-                  Stop
-                </>
-              ) : (
-                <>
-                  <Repeat />
-                  Auto
-                </>
-              )}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {bothAuto
-              ? "Play both colours yourself"
-              : "The engine plays both colours"}
-          </TooltipContent>
-        </Tooltip>
-
-        <div className="flex min-w-0 items-center justify-start gap-1">
+                  <span className={NAV_LABEL_CLASS}>Stop</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Play both colours yourself</TooltipContent>
+            </Tooltip>
+          </div>
+        ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className={enginePlays[1] ? TOGGLE_ACTIVE_CLASS : undefined}
-                onClick={() => onToggleEngineSide(1)}
-                aria-label="Engine plays White"
-              >
-                <span className="size-4 rounded-full border border-neutral-500 bg-neutral-50" />
+              <Button className="w-28 max-sm:w-24" onClick={onStartAuto}>
+                <Repeat />
+                Auto
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Engine plays White</TooltipContent>
+            <TooltipContent>The engine plays both colours</TooltipContent>
           </Tooltip>
+        )}
 
+        <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
             <Popover open={overlayOpen} onOpenChange={setOverlayOpen}>
               <Tooltip>

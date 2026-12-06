@@ -606,6 +606,17 @@ export function App() {
     setMatePinned(false);
   };
 
+  const autoPlaying = enginePlays[0] && enginePlays[1];
+
+  /** In Auto mode, the best move so far of the engine to move: its finished
+   * search's, or else its latest iteration's. */
+  const playNowMove = useMemo(() => {
+    if (!autoPlaying || game.outcome !== null) return null;
+    const name = engineDisplayName(players[sideIndex(game.turn)]);
+    const a = analyses.find((x) => x.engine === name && x.ply === game.ply);
+    return a?.done?.result.best ?? a?.iterations.at(-1)?.result.best ?? null;
+  }, [analyses, autoPlaying, game, players]);
+
   const humanToMove =
     game.outcome === null && !enginePlays[game.turn === "black" ? 0 : 1];
 
@@ -697,7 +708,8 @@ export function App() {
                 presets={presets}
                 preset={boardPresetOf(players, presets)}
                 overlay={overlay}
-                enginePlays={enginePlays}
+                autoPlaying={autoPlaying}
+                canPlayNow={playNowMove !== null}
                 onReset={() => {
                   stopAutoPlay();
                   void stopSearch();
@@ -721,17 +733,10 @@ export function App() {
                   ])
                 }
                 onSelectCustom={() => changeTab("settings")}
-                onToggleEngineSide={(idx) =>
-                  setEnginePlays((prev) =>
-                    idx === 0 ? [!prev[0], prev[1]] : [prev[0], !prev[1]],
-                  )
-                }
-                onToggleAuto={() => {
-                  if (enginePlays[0] && enginePlays[1]) {
-                    stopAutoPlay();
-                  } else {
-                    setEnginePlays([true, true]);
-                  }
+                onStartAuto={() => setEnginePlays([true, true])}
+                onStopAuto={stopAutoPlay}
+                onPlayNow={() => {
+                  if (playNowMove) void applyPlayMove(playNowMove);
                 }}
                 onSelectOverlay={setOverlay}
               />
