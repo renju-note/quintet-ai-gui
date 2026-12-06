@@ -106,7 +106,14 @@ function PlayerColumn({
               size="sm"
               variant="outline"
               className="ml-auto"
-              onClick={() => onChange({ ...other })}
+              onClick={() =>
+                // Keep this side's external engine when the other has none.
+                onChange({
+                  ...other,
+                  externalCommand:
+                    other.externalCommand || player.externalCommand,
+                })
+              }
             >
               <ArrowLeftRight />
               Copy from {otherLabel}
@@ -151,11 +158,18 @@ function EngineSection({
   onChange: (next: PlayerSettings) => void;
 }) {
   const external = player.engine === "external";
-  // Selected while the dialog is open. Cancelling keeps an engine already
-  // chosen, or else goes back to Default.
+  const remembered = player.externalCommand !== "";
+  // Coming back from Default reuses the engine chosen before; the dialog
+  // opens when there is none yet, or when External is already selected (to
+  // choose another). Selected while the dialog is open. Cancelling keeps an
+  // engine already chosen, or else goes back to Default.
   const pickExternal = async () => {
     if (!onPickExternal) return;
-    const chosen = external && player.externalCommand !== "";
+    if (!external && remembered) {
+      onChange({ ...player, engine: "external" });
+      return;
+    }
+    const chosen = external && remembered;
     onChange({ ...player, engine: "external" });
     const path = await onPickExternal().catch(() => null);
     if (path !== null) {
@@ -197,9 +211,13 @@ function EngineSection({
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            {onPickExternal
-              ? "Choose a piskvork engine to run as a child process"
-              : "Only in the desktop app"}
+            {!onPickExternal
+              ? "Only in the desktop app"
+              : external
+                ? "Choose another piskvork engine"
+                : remembered
+                  ? "Use the piskvork engine chosen before"
+                  : "Choose a piskvork engine to run as a child process"}
           </TooltipContent>
         </Tooltip>
         {external && player.externalCommand && (
