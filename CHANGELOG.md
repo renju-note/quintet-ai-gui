@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.7](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.6...v0.1.7) - 2026-12-06
+
+### Other
+
+- Solve from the board controls in the Mate tab ([#20](https://github.com/renju-note/quintet-ai-gui/pull/20))
+- Show the four block and mated moves in the eval overlay ([#19](https://github.com/renju-note/quintet-ai-gui/pull/19))
+- Let each platform's release proceed when another fails ([#18](https://github.com/renju-note/quintet-ai-gui/pull/18))
+
 ## [0.1.6](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.5...v0.1.6) - 2026-12-06
 
 ### Other
