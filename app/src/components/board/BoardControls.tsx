@@ -61,6 +61,8 @@ export interface BoardControlsProps {
   overlay: BoardOverlay;
   /** Auto mode: the engine plays both colours. */
   autoPlaying: boolean;
+  /** The colours the engine plays in Auto mode (not set to Manual). */
+  engineSides: [boolean, boolean];
   /** Auto mode has a move ready that Play can make at once. */
   canPlayNow: boolean;
   onReset: () => void;
@@ -89,6 +91,7 @@ export function BoardControls({
   preset,
   overlay,
   autoPlaying,
+  engineSides,
   canPlayNow,
   onReset,
   onFirst,
@@ -106,6 +109,14 @@ export function BoardControls({
 }: BoardControlsProps) {
   const [presetOpen, setPresetOpen] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const autoTooltip =
+    engineSides[0] && engineSides[1]
+      ? "The engine plays both colours"
+      : engineSides[0]
+        ? "The engine plays Black; you play White"
+        : engineSides[1]
+          ? "The engine plays White; you play Black"
+          : "Both colours are Manual in Settings";
 
   return (
     <div className="flex w-full flex-col gap-2">
@@ -316,18 +327,25 @@ export function BoardControls({
                   <span className={NAV_LABEL_CLASS}>Stop</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Play both colours yourself</TooltipContent>
+              <TooltipContent>Stop Auto mode</TooltipContent>
             </Tooltip>
           </div>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
-              <Button className="w-28 max-sm:w-24" onClick={onStartAuto}>
-                <Repeat />
-                Auto
-              </Button>
+              {/* A span keeps the tooltip while the button is disabled. */}
+              <span>
+                <Button
+                  className="w-28 max-sm:w-24"
+                  disabled={!engineSides[0] && !engineSides[1]}
+                  onClick={onStartAuto}
+                >
+                  <Repeat />
+                  Auto
+                </Button>
+              </span>
             </TooltipTrigger>
-            <TooltipContent>The engine plays both colours</TooltipContent>
+            <TooltipContent>{autoTooltip}</TooltipContent>
           </Tooltip>
         )}
 

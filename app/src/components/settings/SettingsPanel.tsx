@@ -84,7 +84,8 @@ function PlayerColumn({
 }) {
   const update = (patch: Partial<PlayerSettings>) =>
     onChange({ ...player, ...patch });
-  const custom = !presets.some((p) => isPresetPlayer(player, p));
+  const custom =
+    !player.manual && !presets.some((p) => isPresetPlayer(player, p));
   const otherLabel = side.idx === 0 ? "White" : "Black";
 
   return (
@@ -131,14 +132,22 @@ function PlayerColumn({
         onChange={onChange}
       />
       <Separator />
-      <PresetSection presets={presets} player={player} update={update} />
-      <Separator />
-      <ParamsSection
-        presets={presets}
-        engineParams={engineParams}
-        player={player}
-        update={update}
-      />
+      {player.manual ? (
+        <p className="text-sm text-muted-foreground">
+          You play {side.label} by clicking the board on its turns.
+        </p>
+      ) : (
+        <>
+          <PresetSection presets={presets} player={player} update={update} />
+          <Separator />
+          <ParamsSection
+            presets={presets}
+            engineParams={engineParams}
+            player={player}
+            update={update}
+          />
+        </>
+      )}
     </div>
   );
 }
@@ -157,44 +166,71 @@ function EngineSection({
   player: PlayerSettings;
   onChange: (next: PlayerSettings) => void;
 }) {
-  const external = player.engine === "external";
+  const manual = player.manual === true;
+  const external = !manual && player.engine === "external";
+  const builtin = !manual && !external;
   const remembered = player.externalCommand !== "";
-  // Coming back from Default reuses the engine chosen before; the dialog
+  // Coming back from Default or Manual reuses the engine chosen before; the dialog
   // opens when there is none yet, or when External is already selected (to
-  // choose another). Selected while the dialog is open. Cancelling keeps an
-  // engine already chosen, or else goes back to Default.
+  // choose another). Selected while the dialog is open. Cancelling goes back
+  // to what was selected before.
   const pickExternal = async () => {
     if (!onPickExternal) return;
     if (!external && remembered) {
-      onChange({ ...player, engine: "external" });
+      onChange({ ...player, engine: "external", manual: false });
       return;
     }
-    const chosen = external && remembered;
-    onChange({ ...player, engine: "external" });
+    onChange({ ...player, engine: "external", manual: false });
     const path = await onPickExternal().catch(() => null);
     if (path !== null) {
-      onChange({ ...player, engine: "external", externalCommand: path });
+      onChange({
+        ...player,
+        engine: "external",
+        manual: false,
+        externalCommand: path,
+      });
     } else {
-      onChange(chosen ? player : { ...player, engine: "alphabeta" });
+      onChange(
+        external || remembered ? player : { ...player, engine: "alphabeta" },
+      );
     }
   };
 
   return (
     <section className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Engine</h3>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            size="sm"
-            className="w-24"
-            variant={external ? "outline" : "default"}
-            onClick={() => onChange({ ...player, engine: "alphabeta" })}
-          >
-            Default
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>The built-in AlphaBeta engine</TooltipContent>
-      </Tooltip>
+      <div className="flex items-center gap-2">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="sm"
+              className="w-24"
+              variant={builtin ? "default" : "outline"}
+              onClick={() =>
+                onChange({ ...player, engine: "alphabeta", manual: false })
+              }
+            >
+              Default
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>The built-in AlphaBeta engine</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              size="sm"
+              className="w-24"
+              variant={manual ? "default" : "outline"}
+              onClick={() => onChange({ ...player, manual: true })}
+            >
+              Manual
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>
+            You play this colour on the board, also in Auto mode
+          </TooltipContent>
+        </Tooltip>
+      </div>
       <div className="flex min-w-0 items-center gap-2">
         <Tooltip>
           <TooltipTrigger asChild>
