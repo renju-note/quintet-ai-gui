@@ -32,6 +32,8 @@ import {
   type PointDto,
   type PresetDto,
   type RecordDto,
+  resultWinRate,
+  type SearchResultDto,
 } from "@/engine/types";
 
 interface ThinkingState {
@@ -44,6 +46,11 @@ interface ThinkingState {
   turn: PlayerDto;
   moves: PointDto[];
   autoPlay: boolean;
+  /** The search's time limit, or `null` for none. */
+  timeMs: number | null;
+  /** In Auto mode, a move found before the search is stopped is not played:
+   * the player has no limits (`analyze`). */
+  holdMove: boolean;
 }
 
 const EMPTY_GAME: GameSnapshotDto = {
@@ -74,6 +81,14 @@ const INITIAL_PLAYER: PlayerSettings = {
 
 function sideIndex(turn: "black" | "white"): 0 | 1 {
   return turn === "black" ? 0 : 1;
+}
+
+/** A player without a time limit or node cap (`analyze`): its search runs
+ * until stopped, so one that ends by itself (a mate found) is not played in
+ * Auto mode; the move waits for Play now. */
+function analyzesOnly(s: PlayerSettings): boolean {
+  const { maxNodes, timeMs } = playerLimits(s);
+  return timeMs === null && maxNodes === 0;
 }
 
 export function App() {
@@ -249,8 +264,10 @@ export function App() {
         return;
       }
 
-      const recordEval = (winRate: number | null, turn: "black" | "white") => {
+      const recordEval = (result: SearchResultDto, a: AnalysisState) => {
+        const winRate = resultWinRate(result, a.root?.analysis);
         if (winRate === null) return;
+        const turn = a.turn;
         const black = turn === "black" ? winRate : 1 - winRate;
         setEvalHistory((prev) => ({ ...prev, [movesKey(moves)]: black }));
       };
@@ -270,7 +287,7 @@ export function App() {
             case "rootMoves":
               return { ...a, rootMoves: report.moves };
             case "progress":
-              recordEval(report.result.winRate, a.turn);
+              recordEval(report.result, a);
               return {
                 ...a,
                 iterations: [
@@ -279,7 +296,7 @@ export function App() {
                 ],
               };
             case "done":
-              recordEval(report.result.winRate, a.turn);
+              recordEval(report.result, a);
               return {
                 ...a,
                 done: { result: report.result, elapsedMs: report.elapsedMs },
@@ -291,28 +308,48 @@ export function App() {
       );
 
       if (report.kind === "done") {
-        if (currentThinking.autoPlay && ply === gameRef.current.ply) {
+        if (
+          currentThinking.autoPlay &&
+          ply === gameRef.current.ply &&
+          !currentThinking.holdMove
+        ) {
           const best = report.result.best;
           if (best) {
             inFlightMoveRef.current = true;
-            void client
-              .playMove(moves, best.x, best.y)
-              .then((next) => {
-                if (searchSeqRef.current !== seq) return;
-                gameRef.current = next;
-                inFlightMoveRef.current = false;
-                thinkingRef.current = null;
-                setGame(next);
-                setThinking(null);
-                setStatus("");
-              })
-              .catch((err) => {
-                if (searchSeqRef.current !== seq) return;
-                inFlightMoveRef.current = false;
-                thinkingRef.current = null;
-                setThinking(null);
-                setStatus(err instanceof Error ? err.message : String(err));
-              });
+            const play = () => {
+              if (searchSeqRef.current !== seq) return;
+              void client
+                .playMove(moves, best.x, best.y)
+                .then((next) => {
+                  if (searchSeqRef.current !== seq) return;
+                  gameRef.current = next;
+                  inFlightMoveRef.current = false;
+                  thinkingRef.current = null;
+                  setGame(next);
+                  setThinking(null);
+                  setStatus("");
+                })
+                .catch((err) => {
+                  if (searchSeqRef.current !== seq) return;
+                  inFlightMoveRef.current = false;
+                  thinkingRef.current = null;
+                  setThinking(null);
+                  setStatus(err instanceof Error ? err.message : String(err));
+                });
+            };
+            // A search that ends early (a mate found) still takes its time:
+            // the move is played when the time is up.
+            const waitMs =
+              currentThinking.timeMs === null
+                ? 0
+                : currentThinking.since +
+                  currentThinking.timeMs -
+                  performance.now();
+            if (waitMs > 0) {
+              window.setTimeout(play, waitMs);
+            } else {
+              play();
+            }
             return;
           }
           setStatus("engine found no move");
@@ -342,6 +379,8 @@ export function App() {
         turn: g.turn,
         moves: [...g.moves],
         autoPlay,
+        timeMs,
+        holdMove: analyzesOnly(player),
       };
       thinkingRef.current = nextThinking;
       setThinking(nextThinking);
@@ -397,6 +436,8 @@ export function App() {
         turn: g.turn,
         moves: [...g.moves],
         autoPlay: false,
+        timeMs: null,
+        holdMove: false,
       };
       thinkingRef.current = nextThinking;
       setThinking(nextThinking);
@@ -542,7 +583,8 @@ export function App() {
       );
       const best = existing?.done?.result.best;
       if (best) {
-        void applyPlayMove(best);
+        // Without limits the found move waits for Play now.
+        if (!analyzesOnly(players[sideIdx])) void applyPlayMove(best);
       } else {
         void startSearch(true);
       }
