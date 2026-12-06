@@ -17,6 +17,7 @@ import {
   boardPresetOf,
   computeOverlayContent,
   engineDisplayName,
+  mateFinishSegments,
   movesKey,
   type AnalysisState,
   type BoardOverlay,
@@ -644,10 +645,29 @@ export function App() {
       ? mateRun
       : undefined;
 
+  /** The Mate tab shows no overlay: only its own mate, when hovered or pinned. */
+  const shownOverlay: BoardOverlay = tab === "mate" ? "none" : overlay;
   const { line, marks, lineFirst } = useMemo(
     () =>
-      computeOverlayContent(overlay, currentAnalysis, shownMateRun, game.turn),
-    [overlay, currentAnalysis, shownMateRun, game.turn],
+      computeOverlayContent(
+        shownOverlay,
+        currentAnalysis,
+        shownMateRun,
+        game.turn,
+      ),
+    [shownOverlay, currentAnalysis, shownMateRun, game.turn],
+  );
+  const mateFinish = useMemo(
+    () =>
+      shownMateRun?.answer.status === "found"
+        ? mateFinishSegments(
+            game.stones,
+            shownMateRun.answer.path,
+            shownMateRun.query.attacker,
+            shownMateRun.answer.end,
+          )
+        : [],
+    [shownMateRun, game.stones],
   );
 
   /** Leaving the Mate tab takes its mate off the board. */
@@ -746,7 +766,10 @@ export function App() {
                 line={line}
                 lineFirst={lineFirst}
                 lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
-                highlightFirst={overlay === "pv" && !shownMateRun}
+                highlightFirst={
+                  shownOverlay === "pv" || shownMateRun !== undefined
+                }
+                finish={mateFinish}
                 marks={marks}
                 hoverStone={humanToMove ? game.turn : null}
                 focus={
@@ -767,6 +790,7 @@ export function App() {
                 presets={presets}
                 preset={boardPresetOf(players, presets)}
                 overlay={overlay}
+                overlayDisabled={tab === "mate"}
                 autoPlaying={autoPlaying}
                 engineSides={engineSides}
                 canPlayNow={playNowMove !== null}

@@ -117,20 +117,23 @@ export function MatePanel({
 
   return (
     // pt-1 keeps the selected button's ring clear of the tab's scroll edge.
-    // A container: in a narrow tab the attacker buttons drop the colour names.
-    <div className="@container flex flex-col gap-4 pt-1">
+    <div className="flex flex-col gap-4 pt-1">
       <div className="flex flex-col gap-3 text-sm">
         <Row label="Attacker">
           <Segmented
+            equalWidths
             options={[
               {
                 id: "toMove",
-                label: <AttackerLabel player={turn} note="to move" />,
+                label: <AttackerLabel player={turn} text="To move" />,
               },
               {
                 id: "opponent",
                 label: (
-                  <AttackerLabel player={opponentOf(turn)} note="after a pass" />
+                  <AttackerLabel
+                    player={opponentOf(turn)}
+                    text="After a pass"
+                  />
                 ),
               },
             ]}
@@ -324,10 +327,6 @@ function describeLimits(q: MateQueryDto): string {
   return parts.join(", ");
 }
 
-function capitalize(s: string): string {
-  return s.charAt(0).toUpperCase() + s.slice(1);
-}
-
 function Row({
   label,
   children,
@@ -345,9 +344,8 @@ function Row({
   );
 }
 
-/** A stone of the attacker's colour, then its name and `note`; in a narrow
- * tab only the stone and `note`. */
-function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
+/** A stone of the attacker's colour, then `text`. */
+function AttackerLabel({ player, text }: { player: PlayerDto; text: string }) {
   return (
     <>
       <span
@@ -356,11 +354,7 @@ function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
           player === "black" ? "bg-neutral-950" : "bg-neutral-50",
         )}
       />
-      <span>
-        <span className="@max-md:hidden">{capitalize(player)} (</span>
-        {note}
-        <span className="@max-md:hidden">)</span>
-      </span>
+      <span>{text}</span>
     </>
   );
 }
@@ -368,14 +362,22 @@ function AttackerLabel({ player, note }: { player: PlayerDto; note: string }) {
 function Segmented<T extends string>({
   options,
   value,
+  equalWidths,
   onChange,
 }: {
   options: { id: T; label: React.ReactNode }[];
   value: T;
+  /** All the buttons as wide as the widest. */
+  equalWidths?: boolean;
   onChange: (v: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1">
+    <div
+      className={cn(
+        "gap-1",
+        equalWidths ? "grid auto-cols-fr grid-flow-col" : "flex flex-wrap",
+      )}
+    >
       {options.map((o) => (
         <Button
           key={o.id}
