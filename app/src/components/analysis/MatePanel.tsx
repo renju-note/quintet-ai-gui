@@ -159,7 +159,7 @@ export function MatePanel({
                   checked={form.shortest}
                   onChange={(e) => set({ shortest: e.target.checked })}
                 />
-                <span className="font-mono">shortest</span>
+                <span>shortest</span>
               </label>
             </TooltipTrigger>
             <TooltipContent>
@@ -374,7 +374,9 @@ function AttackerLabel({ player, text }: { player: PlayerDto; text: string }) {
           player === "black" ? "bg-neutral-950" : "bg-neutral-50",
         )}
       />
-      <span>{text}</span>
+      {/* Fills the rest of the button: the stone at its left, the text
+          centred in what is left. */}
+      <span className="flex-1 text-center">{text}</span>
     </>
   );
 }
