@@ -51,6 +51,17 @@ const NAV_LABEL_CLASS = "max-sm:sr-only";
 const TOGGLE_ACTIVE_CLASS =
   "border-neutral-600 bg-neutral-600 text-white hover:bg-neutral-700 hover:text-white dark:border-neutral-500 dark:bg-neutral-600 dark:text-white dark:hover:bg-neutral-500 dark:hover:text-white";
 
+export interface MateControls {
+  /** The Mate tab's settings are valid and nothing runs. */
+  canSolve: boolean;
+  /** The solver is running: Stop is shown. */
+  solving: boolean;
+  /** Why Solve is off, or `null` when it is on. */
+  solveBlocked: string | null;
+  onSolve: () => void;
+  onStop: () => void;
+}
+
 export interface BoardControlsProps {
   canUndo: boolean;
   canRedo: boolean;
@@ -59,8 +70,10 @@ export interface BoardControlsProps {
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
-  /** The overlay is not shown (the Mate tab draws its own): its menu is off. */
-  overlayDisabled: boolean;
+  /** In the Mate tab: Solve (or Stop while it runs) takes Auto's place, and
+   * the preset and overlay menus are off, the engine and its overlay being
+   * unused there. */
+  mate: MateControls | null;
   /** Auto mode: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays in Auto mode (not set to Manual). */
@@ -92,7 +105,7 @@ export function BoardControls({
   presets,
   preset,
   overlay,
-  overlayDisabled,
+  mate,
   autoPlaying,
   engineSides,
   canPlayNow,
@@ -112,6 +125,7 @@ export function BoardControls({
 }: BoardControlsProps) {
   const [presetOpen, setPresetOpen] = useState(false);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const menusDisabled = mate !== null;
   const autoTooltip =
     engineSides[0] && engineSides[1]
       ? "The engine plays both colours"
@@ -237,20 +251,28 @@ export function BoardControls({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center justify-end gap-1">
           <div className="mr-auto flex items-center gap-1">
-            <Popover open={presetOpen} onOpenChange={setPresetOpen}>
+            <Popover
+              open={presetOpen && !menusDisabled}
+              onOpenChange={setPresetOpen}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline">
-                      {preset?.label ?? "Custom"}
-                      <ChevronUp />
-                    </Button>
-                  </PopoverTrigger>
+                  {/* A span keeps the tooltip while the button is disabled. */}
+                  <span className="flex">
+                    <PopoverTrigger asChild>
+                      <Button variant="outline" disabled={menusDisabled}>
+                        {preset?.label ?? "Custom"}
+                        <ChevronUp />
+                      </Button>
+                    </PopoverTrigger>
+                  </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {preset
-                    ? `Time control: ${preset.summary}`
-                    : "Custom: set per colour in Settings"}
+                  {menusDisabled
+                    ? "Time control: not used in the Mate tab"
+                    : preset
+                      ? `Time control: ${preset.summary}`
+                      : "Custom: set per colour in Settings"}
                 </TooltipContent>
               </Tooltip>
               <PopoverContent align="start" side="top">
@@ -296,7 +318,43 @@ export function BoardControls({
           </div>
         </div>
 
-        {autoPlaying ? (
+        {mate !== null ? (
+          mate.solving ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-28 max-sm:w-24 border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30"
+                  onClick={mate.onStop}
+                >
+                  <Square className="fill-current" />
+                  Stop
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Stop the mate solver</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* A span keeps the tooltip while the button is disabled. */}
+                <span>
+                  <Button
+                    className="w-28 max-sm:w-24"
+                    disabled={!mate.canSolve}
+                    onClick={mate.onSolve}
+                  >
+                    <Play />
+                    Solve
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                {mate.solveBlocked ??
+                  "Ask the mate solver with the Mate tab's settings"}
+              </TooltipContent>
+            </Tooltip>
+          )
+        ) : autoPlaying ? (
           /* The gap between Play and Stop aligns with the board center. */
           <div className="grid grid-cols-2 gap-1">
             <Tooltip>
@@ -355,7 +413,7 @@ export function BoardControls({
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
             <Popover
-              open={overlayOpen && !overlayDisabled}
+              open={overlayOpen && !menusDisabled}
               onOpenChange={setOverlayOpen}
             >
               <Tooltip>
@@ -366,7 +424,7 @@ export function BoardControls({
                       <Button
                         variant="outline"
                         className="max-w-full"
-                        disabled={overlayDisabled}
+                        disabled={menusDisabled}
                       >
                         <span className="truncate">
                           {OVERLAY_LABELS[overlay]}
@@ -377,7 +435,7 @@ export function BoardControls({
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {overlayDisabled
+                  {menusDisabled
                     ? "On the board: not shown in the Mate tab"
                     : "On the board"}
                 </TooltipContent>

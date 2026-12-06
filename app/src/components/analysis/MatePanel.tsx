@@ -1,4 +1,3 @@
-import { Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -84,8 +83,6 @@ export function mateQueryOf(
 export interface MatePanelProps {
   form: MateForm;
   turn: PlayerDto;
-  /** Nothing runs and the game is not over. */
-  idle: boolean;
   /** Seconds since the running quintet call started, or `null`. */
   runningSec: number | null;
   /** The latest call, shown as one card. */
@@ -96,14 +93,14 @@ export interface MatePanelProps {
   onHoverRun: (hovered: boolean) => void;
   onTogglePin: () => void;
   onChangeForm: (form: MateForm) => void;
-  onRun: (query: MateQueryDto) => void;
-  onStop: () => void;
 }
+
+/** The Mate tab: the solver's settings and its latest answer. Solve and Stop
+ * are below the board, in Auto's place. */
 
 export function MatePanel({
   form,
   turn,
-  idle,
   runningSec,
   run,
   currentKey,
@@ -111,8 +108,6 @@ export function MatePanel({
   onHoverRun,
   onTogglePin,
   onChangeForm,
-  onRun,
-  onStop,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
   const set = (patch: Partial<MateForm>) => onChangeForm({ ...form, ...patch });
@@ -199,35 +194,20 @@ export function MatePanel({
             onChange={(maxNodes) => set({ maxNodes })}
           />
         </Row>
-        <div className="flex items-center gap-2">
-          {runningSec === null ? (
-            <Button
-              disabled={!idle || typeof query === "string"}
-              onClick={() => typeof query !== "string" && onRun(query)}
-            >
-              <Play />
-              Solve
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={onStop}>
-              <Square />
-              Stop
-            </Button>
-          )}
-          {runningSec !== null && (
-            <span className="text-muted-foreground">
-              solving… {runningSec.toFixed(1)} s
-            </span>
-          )}
-          {typeof query === "string" && (
-            <span className="text-destructive">{query}</span>
-          )}
-        </div>
+        {runningSec !== null && (
+          <p className="text-muted-foreground">
+            solving… {runningSec.toFixed(1)} s
+          </p>
+        )}
+        {typeof query === "string" && (
+          <p className="text-destructive">{query}</p>
+        )}
       </div>
 
       {run === null && runningSec === null && (
         <p className="text-sm text-muted-foreground">
-          Asks quintet&apos;s mate solver directly on the position on the board.
+          Solve below the board asks quintet&apos;s mate solver directly on the
+          position on the board.
         </p>
       )}
 

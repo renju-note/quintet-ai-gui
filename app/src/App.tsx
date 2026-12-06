@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_MATE_FORM,
   MatePanel,
+  mateQueryOf,
   type MateForm,
 } from "@/components/analysis/MatePanel";
 import { PositionSummary } from "@/components/analysis/PositionSummary";
@@ -260,7 +261,9 @@ export function App() {
           nodes: report.nodes,
           elapsedMs: report.elapsedMs,
         });
-        setMatePinned(false);
+        // A mate found goes on the board at once; a click on its card takes
+        // it off.
+        setMatePinned(report.answer.status === "found");
         thinkingRef.current = null;
         setThinking(null);
         return;
@@ -672,8 +675,13 @@ export function App() {
     [shownMateRun, game.stones],
   );
 
-  /** Leaving the Mate tab takes its mate off the board. */
+  /** Entering the Mate tab stops the engine: Solve takes Auto's place there.
+   * Leaving it takes its mate off the board. */
   const changeTab = (next: string) => {
+    if (next === "mate" && tab !== "mate") {
+      stopAutoPlay();
+      if (thinkingRef.current?.kind === "search") void stopSearch();
+    }
     setTab(next);
     setMateHovered(false);
     setMatePinned(false);
@@ -696,6 +704,16 @@ export function App() {
     const a = analyses.find((x) => x.engine === name && x.ply === game.ply);
     return a?.done?.result.best ?? a?.iterations.at(-1)?.result.best ?? null;
   }, [analyses, autoPlaying, game, players]);
+
+  const mateQuery = mateQueryOf(mateForm, game.turn);
+  const solveBlocked =
+    game.outcome !== null
+      ? "The game is over"
+      : typeof mateQuery === "string"
+        ? mateQuery
+        : thinking !== null
+          ? "Wait for the running search to end"
+          : null;
 
   const humanToMove =
     game.outcome === null &&
@@ -792,7 +810,21 @@ export function App() {
                 presets={presets}
                 preset={boardPresetOf(players, presets)}
                 overlay={overlay}
-                overlayDisabled={tab === "mate"}
+                mate={
+                  tab === "mate"
+                    ? {
+                        canSolve: solveBlocked === null,
+                        solving: thinking?.kind === "mate",
+                        solveBlocked,
+                        onSolve: () => {
+                          if (typeof mateQuery !== "string") {
+                            void startMate(mateQuery);
+                          }
+                        },
+                        onStop: () => void stopSearch(),
+                      }
+                    : null
+                }
                 autoPlaying={autoPlaying}
                 engineSides={engineSides}
                 canPlayNow={playNowMove !== null}
@@ -910,7 +942,6 @@ export function App() {
                 <MatePanel
                   form={mateForm}
                   turn={game.turn}
-                  idle={thinking === null && game.outcome === null}
                   runningSec={
                     thinking?.kind === "mate" ? thinkingElapsedSec : null
                   }
@@ -920,8 +951,6 @@ export function App() {
                   onTogglePin={() => setMatePinned((p) => !p)}
                   currentKey={currentKey}
                   onChangeForm={setMateForm}
-                  onRun={(query) => void startMate(query)}
-                  onStop={() => void stopSearch()}
                 />
               </TabsContent>
 
