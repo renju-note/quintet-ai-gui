@@ -62,6 +62,7 @@ const EMPTY_GAME: GameSnapshotDto = {
   turn: "black",
   lastMove: null,
   forbiddens: [],
+  fourBlock: null,
   outcome: null,
   canUndo: false,
   canRedo: false,
@@ -654,8 +655,9 @@ export function App() {
         currentAnalysis,
         shownMateRun,
         game.turn,
+        game.fourBlock,
       ),
-    [shownOverlay, currentAnalysis, shownMateRun, game.turn],
+    [shownOverlay, currentAnalysis, shownMateRun, game.turn, game.fourBlock],
   );
   const mateFinish = useMemo(
     () =>
