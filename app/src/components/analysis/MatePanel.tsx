@@ -159,7 +159,7 @@ export function MatePanel({
                   checked={form.shortest}
                   onChange={(e) => set({ shortest: e.target.checked })}
                 />
-                <span>shortest</span>
+                <span className="font-mono">shortest</span>
               </label>
             </TooltipTrigger>
             <TooltipContent>
@@ -184,19 +184,19 @@ export function MatePanel({
         </Row>
         <Row label="Budget">
           <NumberField
+            label="seconds"
+            tip="Time limit; empty for none"
+            value={form.timeSec}
+            placeholder="none"
+            onChange={(timeSec) => set({ timeSec })}
+          />
+          <NumberField
             label="nodes"
             tip="Node limit; empty for none"
             value={form.maxNodes}
             placeholder="none"
             wide
             onChange={(maxNodes) => set({ maxNodes })}
-          />
-          <NumberField
-            label="seconds"
-            tip="Time limit; empty for none"
-            value={form.timeSec}
-            placeholder="none"
-            onChange={(timeSec) => set({ timeSec })}
           />
         </Row>
         <div className="flex items-center gap-2">
@@ -439,7 +439,7 @@ function NumberField({
             disabled && "text-muted-foreground opacity-50",
           )}
         >
-          <span>{label}</span>
+          <span className="font-mono">{label}</span>
           <Input
             className={cn("h-8 text-right font-mono", wide ? "w-28" : "w-14")}
             inputMode="numeric"

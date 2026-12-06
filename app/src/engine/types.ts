@@ -528,9 +528,9 @@ const LINE_DIRECTIONS: [number, number][] = [
 
 /**
  * Where the mate of `path` (played from `stones`, `attacker` first) ends in
- * a straight four or a five: the straight four's stones when its two fours
- * make one, else each five the attacker can make (with the last move of
- * `path`, or at the end's points).
+ * a straight four or a five: the straight four, from one empty end to the
+ * other, when its two fours make one, else each five the attacker can make
+ * (with the last move of `path`, or at the end's points).
  */
 export function mateFinishSegments(
   stones: StoneDto[],
@@ -587,7 +587,7 @@ export function mateFinishSegments(
             y: first.y + k * uy,
           }));
           if (inner.every((q) => isAttacker(q.x, q.y))) {
-            return [{ from: inner[0], to: inner[3] }];
+            return [{ from: first, to: second }];
           }
         }
       }
