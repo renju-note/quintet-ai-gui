@@ -357,7 +357,7 @@ export function BoardControls({
                     ? "Time control: not used in the Mate tab"
                     : preset
                       ? `Time control: ${preset.summary}`
-                      : "Custom: set per colour in Settings"}
+                      : "Custom: engine, time control and parameters per colour"}
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="start" side="top" className="w-40">
@@ -368,7 +368,6 @@ export function BoardControls({
                     onValueChange={(name) => {
                       const p = presets.find((p) => p.name === name);
                       if (p) onSelectPreset(p);
-                      else onSelectCustom();
                     }}
                   >
                     {presets.map((p) => (
@@ -384,14 +383,17 @@ export function BoardControls({
                     ))}
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <DropdownMenuRadioItem value={CUSTOM_PRESET}>
+                        {/* Opens Settings also when Custom is selected already. */}
+                        <DropdownMenuRadioItem
+                          value={CUSTOM_PRESET}
+                          onSelect={onSelectCustom}
+                        >
                           <SlidersHorizontal />
                           Custom
                         </DropdownMenuRadioItem>
                       </TooltipTrigger>
                       <TooltipContent side="right">
-                        Engine, time control and parameters per colour, in
-                        Settings
+                        Engine, time control and parameters per colour
                       </TooltipContent>
                     </Tooltip>
                   </DropdownMenuRadioGroup>

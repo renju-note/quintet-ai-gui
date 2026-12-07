@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -26,6 +27,8 @@ export interface SettingsPanelProps {
   engineParams: EngineParamDto[];
   players: [PlayerSettings, PlayerSettings];
   onChange: (idx: 0 | 1, next: PlayerSettings) => void;
+  /** Black and White side by side, or on tabs of their own. */
+  layout?: "columns" | "tabs";
 }
 
 const SIDES = [
@@ -33,35 +36,75 @@ const SIDES = [
   { idx: 1 as const, label: "White", stone: "bg-neutral-50" },
 ];
 
-/** Per-colour engine settings, Black on the left and White on the right:
- * which engine, its time control and the built-in engine's search
- * parameters. */
+/** Per-colour engine settings: which engine, its time control and the
+ * built-in engine's search parameters. Black on the left and White on the
+ * right, or on a tab each. */
 export function SettingsPanel({
   onPickExternal,
   presets,
   engineParams,
   players,
   onChange,
+  layout = "columns",
 }: SettingsPanelProps) {
+  const column = (s: (typeof SIDES)[number]) => (
+    <PlayerColumn
+      side={s}
+      onPickExternal={onPickExternal}
+      presets={presets}
+      engineParams={engineParams}
+      player={players[s.idx]}
+      other={players[s.idx === 0 ? 1 : 0]}
+      onChange={(next) => onChange(s.idx, next)}
+    />
+  );
+
+  if (layout === "tabs") {
+    return (
+      <Tabs defaultValue="black" className="min-h-0 flex-1 gap-4">
+        <TabsList className="w-full shrink-0">
+          {SIDES.map((s) => (
+            <TabsTrigger key={s.idx} value={s.label.toLowerCase()}>
+              <StoneDot stone={s.stone} />
+              {s.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {SIDES.map((s) => (
+          <TabsContent
+            key={s.idx}
+            value={s.label.toLowerCase()}
+            className="min-h-0 overflow-y-auto"
+          >
+            {column(s)}
+          </TabsContent>
+        ))}
+      </Tabs>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4">
+    <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-6 overflow-y-auto">
       {SIDES.map((s) => (
         <Fragment key={s.idx}>
           {s.idx === 1 && (
             <Separator orientation="vertical" className="h-auto self-stretch" />
           )}
-          <PlayerColumn
-            side={s}
-            onPickExternal={onPickExternal}
-            presets={presets}
-            engineParams={engineParams}
-            player={players[s.idx]}
-            other={players[s.idx === 0 ? 1 : 0]}
-            onChange={(next) => onChange(s.idx, next)}
-          />
+          {column(s)}
         </Fragment>
       ))}
     </div>
+  );
+}
+
+function StoneDot({ stone }: { stone: string }) {
+  return (
+    <span
+      className={cn(
+        "size-3.5 shrink-0 rounded-full border border-neutral-500",
+        stone,
+      )}
+    />
   );
 }
 
@@ -91,12 +134,7 @@ function PlayerColumn({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={cn(
-            "size-3.5 shrink-0 rounded-full border border-neutral-500",
-            side.stone,
-          )}
-        />
+        <StoneDot stone={side.stone} />
         <h2 className="text-sm font-semibold">{side.label}</h2>
         {custom && (
           <span className="text-xs text-muted-foreground">(Custom)</span>

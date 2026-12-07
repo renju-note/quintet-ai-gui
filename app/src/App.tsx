@@ -16,6 +16,13 @@ import {
 } from "@/components/file/FileDialogs";
 import { SessionPanel } from "@/components/session/SessionPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -44,6 +51,7 @@ import {
   type SearchResultDto,
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 interface ThinkingState {
   seq: number;
@@ -122,6 +130,9 @@ export function App() {
     INITIAL_PLAYER,
   ]);
   const [tab, setTab] = useState("engine");
+  /** The per-colour settings, opened by "Custom" in the time control menu. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const portrait = useMediaQuery("(orientation: portrait)");
   /** The candidate hovered in the Engine tab. */
   const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
   /** The board point under the cursor: its row in the candidate table is
@@ -943,7 +954,11 @@ export function App() {
                     },
                   ])
                 }
-                onSelectCustom={() => changeTab("settings")}
+                // After the menu has closed and given focus back to its
+                // button, so that the dialog keeps the focus.
+                onSelectCustom={() =>
+                  window.setTimeout(() => setSettingsOpen(true))
+                }
                 onStartAuto={() => setEnginePlays([true, true])}
                 onStopAuto={stopAutoPlay}
                 onPlayNow={() => {
@@ -978,12 +993,6 @@ export function App() {
                 </TabsTrigger>
                 <TabsTrigger value="session" className="w-20 flex-none">
                   Session
-                </TabsTrigger>
-                <TabsTrigger
-                  value="settings"
-                  className="ml-auto w-20 flex-none"
-                >
-                  Settings
                 </TabsTrigger>
               </TabsList>
 
@@ -1029,19 +1038,6 @@ export function App() {
                 />
               </TabsContent>
 
-              <TabsContent value="settings" className="min-h-0 overflow-y-auto">
-                <SettingsPanel
-                  onPickExternal={client.pickEngineFile}
-                  presets={presets}
-                  engineParams={engineParams}
-                  players={players}
-                  onChange={(idx, next) =>
-                    setPlayers((prev) =>
-                      idx === 0 ? [next, prev[1]] : [prev[0], next],
-                    )
-                  }
-                />
-              </TabsContent>
             </Tabs>
 
             {status && (
@@ -1050,6 +1046,40 @@ export function App() {
           </section>
         </main>
       </div>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent
+          // Focus the dialog itself: focusing its first button would pop up
+          // the button's tooltip.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+          className={
+            portrait
+              ? "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-lg"
+              : "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
+          }
+        >
+          <DialogHeader className="shrink-0">
+            <DialogTitle>Settings</DialogTitle>
+            <DialogDescription>
+              Engine, time control and parameters per colour
+            </DialogDescription>
+          </DialogHeader>
+          <SettingsPanel
+            layout={portrait ? "tabs" : "columns"}
+            onPickExternal={client.pickEngineFile}
+            presets={presets}
+            engineParams={engineParams}
+            players={players}
+            onChange={(idx, next) =>
+              setPlayers((prev) =>
+                idx === 0 ? [next, prev[1]] : [prev[0], next],
+              )
+            }
+          />
+        </DialogContent>
+      </Dialog>
       <input
         ref={fileInputRef}
         type="file"
