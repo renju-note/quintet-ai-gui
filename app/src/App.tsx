@@ -1058,7 +1058,9 @@ export function App() {
           className={
             portrait
               ? "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-lg"
-              : "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
+              : // As tall as the screen allows, whatever it shows, so that its
+                // size stays put when its contents change.
+                "flex h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
           }
         >
           <DialogHeader className="shrink-0 text-left">

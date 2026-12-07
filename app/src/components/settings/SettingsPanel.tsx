@@ -84,7 +84,7 @@ export function SettingsPanel({
   }
 
   return (
-    <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-6 overflow-y-auto">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-6 overflow-y-auto">
       {SIDES.map((s) => (
         <Fragment key={s.idx}>
           {s.idx === 1 && (
@@ -269,35 +269,33 @@ function EngineSection({
           </TooltipContent>
         </Tooltip>
       </div>
-      <div className="flex min-w-0 items-center gap-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="shrink-0">
+      {/* External engines run only in the desktop app. */}
+      {onPickExternal && (
+        <div className="flex min-w-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 size="sm"
-                className="w-24"
+                className="w-24 shrink-0"
                 variant={external ? "default" : "outline"}
-                disabled={!onPickExternal}
                 onClick={() => void pickExternal()}
               >
                 External
               </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            {!onPickExternal
-              ? "Only in the desktop app"
-              : external
+            </TooltipTrigger>
+            <TooltipContent>
+              {external
                 ? "Choose another piskvork engine"
                 : remembered
                   ? "Use the piskvork engine chosen before"
                   : "Choose a piskvork engine to run as a child process"}
-          </TooltipContent>
-        </Tooltip>
-        {external && player.externalCommand && (
-          <PathField path={player.externalCommand} />
-        )}
-      </div>
+            </TooltipContent>
+          </Tooltip>
+          {external && player.externalCommand && (
+            <PathField path={player.externalCommand} />
+          )}
+        </div>
+      )}
     </section>
   );
 }
@@ -384,12 +382,10 @@ interface ParamRow {
 /** The time control's numbers, as rows; their defaults are the preset last
  * picked. The external engine gets the whole turn and has no node cap. */
 function timeRows(
-  presets: PresetDto[],
+  base: PresetDto | null,
   player: PlayerSettings,
   update: SectionProps["update"],
 ): ParamRow[] {
-  const base =
-    presets.find((p) => p.name === player.timePreset) ?? presets[0] ?? null;
   const external = player.engine === "external";
   return [
     {
@@ -452,28 +448,35 @@ function ParamsSection({
     update({ params: next });
   };
 
-  const time = timeRows(presets, player, update);
+  // Like the time control, the parameters' defaults are the preset last
+  // picked: the engine's own defaults with the preset's changes.
+  const base =
+    presets.find((p) => p.name === player.timePreset) ?? presets[0] ?? null;
+  const time = timeRows(base, player, update);
   const rowGroups: [string, ParamRow[]][] = [["Time control", time]];
   if (player.engine === "alphabeta") {
     for (const [group, params] of groups) {
       rowGroups.push([
         group,
-        params.map((p) => ({
-          name: p.name,
-          summary: `${p.summary} (default ${p.defaultValue}, up to ${p.max})`,
-          value: player.params[p.name] ?? p.defaultValue,
-          defaultValue: p.defaultValue,
-          min: 0,
-          max: p.max,
-          set: (v) => setParam(p, v),
-        })),
+        params.map((p) => {
+          const defaultValue = base?.params[p.name] ?? p.defaultValue;
+          return {
+            name: p.name,
+            summary: `${p.summary} (default ${defaultValue}, up to ${p.max})`,
+            value: player.params[p.name] ?? p.defaultValue,
+            defaultValue,
+            min: 0,
+            max: p.max,
+            set: (v) => setParam(p, v),
+          };
+        }),
       ]);
     }
   }
   const alphabeta = player.engine === "alphabeta";
-  const changed =
-    time.filter((r) => !r.disabled && r.value !== r.defaultValue).length +
-    (alphabeta ? Object.keys(player.params).length : 0);
+  const changed = rowGroups
+    .flatMap(([, rows]) => rows)
+    .filter((r) => !r.disabled && r.value !== r.defaultValue).length;
   // Only what the rows show: the external engine keeps its hidden numbers.
   const resetAll = () =>
     update({
@@ -481,7 +484,7 @@ function ParamsSection({
       ...(alphabeta && {
         fraction: time[1].defaultValue / 100,
         maxNodes: time[2].defaultValue,
-        params: {},
+        params: { ...base?.params },
       }),
     });
 
