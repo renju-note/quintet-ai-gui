@@ -36,6 +36,10 @@ export interface EngineClient {
   playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto>;
   openFile?(path: string): Promise<string>;
   saveFile?(path: string, moves: PointDto[]): Promise<number>;
+  /** Saves a PNG where the system's save dialog says, giving the path, or
+   * `null` when cancelled. Only on the desktop app; elsewhere the browser
+   * downloads it. */
+  saveImage?: (png: Blob, name: string) => Promise<string | null>;
   /** Asks for an external engine's executable with the system's file
    * dialog; `null` when cancelled. Only on the desktop app. */
   pickEngineFile?: () => Promise<string | null>;

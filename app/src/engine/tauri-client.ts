@@ -1,5 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { open } from "@tauri-apps/plugin-dialog";
+import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineClient, MateParams, SearchParams } from "./client";
 import type {
   EngineParamDto,
@@ -23,6 +23,19 @@ export class TauriEngineClient implements EngineClient {
           directory: false,
         });
         return typeof path === "string" ? path : null;
+      };
+  readonly saveImage = isMobile()
+    ? undefined
+    : async (png: Blob, name: string): Promise<string | null> => {
+        const path = await save({
+          title: "Save the board",
+          defaultPath: name,
+          filters: [{ name: "PNG image", extensions: ["png"] }],
+        });
+        if (path === null) return null;
+        const bytes = Array.from(new Uint8Array(await png.arrayBuffer()));
+        await invoke<void>("save_image", { path, bytes });
+        return path;
       };
 
   getStartupArgs(): Promise<StartupArgsDto> {

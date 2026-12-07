@@ -1,4 +1,4 @@
-import { Copy, Download, FolderOpen, Save, Upload } from "lucide-react";
+import { Download, FolderOpen, Save, Upload } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { EvalGraph } from "@/components/analysis/EvalGraph";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,6 @@ export interface SessionPanelProps {
   ply: number;
   evalHistory: Record<string, number>;
   onSelectPly: (ply: number) => void;
-  onCopyMoves: () => void;
   movesText: string;
   onChangeMovesText: (text: string) => void;
   /** Resolves to whether a game was loaded (not an error or a list of games). */
@@ -75,14 +74,6 @@ export function SessionPanel(props: SessionPanelProps) {
             Save
           </Button>
         )}
-        <Button
-          variant="outline"
-          className="ml-auto"
-          onClick={props.onCopyMoves}
-        >
-          <Copy />
-          Copy
-        </Button>
       </div>
       <EvalGraph
         moves={props.allMoves}

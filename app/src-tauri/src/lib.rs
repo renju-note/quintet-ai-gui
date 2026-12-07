@@ -68,6 +68,7 @@ pub fn run() {
             play_move,
             open_file,
             save_file,
+            save_image,
             start_search,
             start_mate,
             stop_search,
@@ -140,6 +141,11 @@ fn save_file(path: String, moves: Vec<PointDto>) -> Result<usize, String> {
     let text = format!("{}\n", record::format(&pts));
     std::fs::write(&path, text).map_err(|e| format!("cannot write {path}: {e}"))?;
     Ok(count)
+}
+
+#[tauri::command]
+fn save_image(path: String, bytes: Vec<u8>) -> Result<(), String> {
+    std::fs::write(&path, bytes).map_err(|e| format!("cannot write {path}: {e}"))
 }
 
 /// Each argument is a field of the frontend's IPC call.

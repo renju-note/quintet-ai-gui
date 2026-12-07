@@ -37,6 +37,7 @@ import {
   resultWinRate,
   type SearchResultDto,
 } from "@/engine/types";
+import { downloadBlob, svgToPng } from "@/lib/image";
 
 interface ThinkingState {
   seq: number;
@@ -134,6 +135,8 @@ export function App() {
   const [records, setRecords] = useState<RecordDto[]>([]);
   const [filePath, setFilePath] = useState("");
 
+  /** Wraps the board, whose SVG Screenshot renders. */
+  const boardRef = useRef<HTMLDivElement>(null);
   const searchSeqRef = useRef(0);
   const inFlightMoveRef = useRef(false);
   const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
@@ -728,13 +731,27 @@ export function App() {
   const handleDownloadMoves = async () => {
     const formatted = await client.formatMoves(game.moves);
     const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "quintet-game.txt";
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, "quintet-game.txt");
     setStatus(`saved ${game.ply} moves`);
+  };
+
+  /** Saves the board as shown, overlay and all, as a PNG. */
+  const handleScreenshot = async () => {
+    const svg = boardRef.current?.querySelector("svg");
+    if (!svg) return;
+    const name = "quintet-board.png";
+    try {
+      const png = await svgToPng(svg);
+      if (client.saveImage) {
+        const path = await client.saveImage(png, name);
+        if (path !== null) setStatus(`saved the board to ${path}`);
+      } else {
+        downloadBlob(png, name);
+        setStatus("saved the board");
+      }
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+    }
   };
 
   const handleOpenPath = async () => {
@@ -778,29 +795,31 @@ export function App() {
               it from the tabs: vertical beside them, horizontal above them. */}
           <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
             <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
-              <BoardView
-                stones={game.stones}
-                lastMove={game.lastMove}
-                showNumbers={showNumbers}
-                forbiddens={showForbiddens ? game.forbiddens : []}
-                line={line}
-                lineFirst={lineFirst}
-                lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
-                highlightFirst={
-                  shownOverlay === "pv" || shownMateRun !== undefined
-                }
-                finish={mateFinish}
-                marks={marks}
-                hoverStone={humanToMove ? game.turn : null}
-                focus={
-                  candidateFocus && {
-                    point: candidateFocus,
-                    player: game.turn,
+              <div ref={boardRef}>
+                <BoardView
+                  stones={game.stones}
+                  lastMove={game.lastMove}
+                  showNumbers={showNumbers}
+                  forbiddens={showForbiddens ? game.forbiddens : []}
+                  line={line}
+                  lineFirst={lineFirst}
+                  lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
+                  highlightFirst={
+                    shownOverlay === "pv" || shownMateRun !== undefined
                   }
-                }
-                onPlay={(pt) => void applyPlayMove(pt)}
-                onHoverPoint={setBoardHover}
-              />
+                  finish={mateFinish}
+                  marks={marks}
+                  hoverStone={humanToMove ? game.turn : null}
+                  focus={
+                    candidateFocus && {
+                      point: candidateFocus,
+                      player: game.turn,
+                    }
+                  }
+                  onPlay={(pt) => void applyPlayMove(pt)}
+                  onHoverPoint={setBoardHover}
+                />
+              </div>
 
               <BoardControls
                 canUndo={game.canUndo}
@@ -864,6 +883,8 @@ export function App() {
                   if (playNowMove) void applyPlayMove(playNowMove);
                 }}
                 onSelectOverlay={setOverlay}
+                onCopyMoves={() => void handleCopyMoves()}
+                onScreenshot={() => void handleScreenshot()}
               />
             </div>
           </section>
@@ -935,7 +956,6 @@ export function App() {
                   ply={game.ply}
                   evalHistory={evalHistory}
                   onSelectPly={(p) => void navigateToPly(p)}
-                  onCopyMoves={() => void handleCopyMoves()}
                   movesText={movesText}
                   onChangeMovesText={setMovesText}
                   onLoadText={async (text) => (await loadText(text)) !== null}

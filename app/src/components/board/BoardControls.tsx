@@ -1,7 +1,10 @@
 import {
+  Camera,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Copy,
+  EllipsisVertical,
   Menu,
   Play,
   RotateCcw,
@@ -26,6 +29,7 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -97,6 +101,10 @@ export interface BoardControlsProps {
   /** Plays the engine's current best move, the engine playing on. */
   onPlayNow: () => void;
   onSelectOverlay: (overlay: BoardOverlay) => void;
+  /** Copies the moves to the clipboard. */
+  onCopyMoves: () => void;
+  /** Saves the board as shown as a PNG. */
+  onScreenshot: () => void;
 }
 
 export function BoardControls({
@@ -124,6 +132,8 @@ export function BoardControls({
   onStopAuto,
   onPlayNow,
   onSelectOverlay,
+  onCopyMoves,
+  onScreenshot,
 }: BoardControlsProps) {
   const menusDisabled = mate !== null;
   const startTooltip =
@@ -242,6 +252,29 @@ export function BoardControls({
               >
                 Forbidden points
               </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <DropdownMenu>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" aria-label="Actions">
+                    <EllipsisVertical />
+                  </Button>
+                </DropdownMenuTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Actions</TooltipContent>
+            </Tooltip>
+            <DropdownMenuContent align="end" side="top" className="w-44">
+              <DropdownMenuItem onSelect={onCopyMoves}>
+                <Copy />
+                Copy moves
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onScreenshot}>
+                <Camera />
+                Screenshot
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
