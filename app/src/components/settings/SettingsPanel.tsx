@@ -227,7 +227,7 @@ function EngineSection({
             </Button>
           </TooltipTrigger>
           <TooltipContent>
-            You play this colour on the board, also in Auto mode
+            You play this colour on the board, also after Start
           </TooltipContent>
         </Tooltip>
       </div>

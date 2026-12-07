@@ -104,7 +104,7 @@ export function App() {
     INITIAL_PLAYER,
     INITIAL_PLAYER,
   ]);
-  const [tab, setTab] = useState("session");
+  const [tab, setTab] = useState("engine");
   /** The candidate hovered in the Engine tab. */
   const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
   /** The board point under the cursor: its row in the candidate table is
@@ -675,7 +675,7 @@ export function App() {
     [shownMateRun, game.stones],
   );
 
-  /** Entering the Mate tab stops the engine: Solve takes Auto's place there.
+  /** Entering the Mate tab stops the engine: Solve takes Start's place there.
    * Leaving it takes its mate off the board. */
   const changeTab = (next: string) => {
     if (next === "mate" && tab !== "mate") {
@@ -879,14 +879,14 @@ export function App() {
                 variant="line"
                 className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
               >
-                <TabsTrigger value="session" className="w-20 flex-none">
-                  Session
-                </TabsTrigger>
                 <TabsTrigger value="engine" className="w-20 flex-none">
                   Engine
                 </TabsTrigger>
                 <TabsTrigger value="mate" className="w-20 flex-none">
                   Mate
+                </TabsTrigger>
+                <TabsTrigger value="session" className="w-20 flex-none">
+                  Session
                 </TabsTrigger>
                 <TabsTrigger
                   value="settings"
@@ -895,31 +895,6 @@ export function App() {
                   Settings
                 </TabsTrigger>
               </TabsList>
-
-              <TabsContent value="session" className="min-h-0 overflow-y-auto">
-                <SessionPanel
-                  allMoves={game.allMoves}
-                  ply={game.ply}
-                  evalHistory={evalHistory}
-                  onSelectPly={(p) => void navigateToPly(p)}
-                  onCopyMoves={() => void handleCopyMoves()}
-                  movesText={movesText}
-                  onChangeMovesText={setMovesText}
-                  onLoadText={async (text) => (await loadText(text)) !== null}
-                  records={records}
-                  onLoadRecord={(rec) => void loadRecord(rec)}
-                  native={client.isNative}
-                  onDownloadMoves={() => void handleDownloadMoves()}
-                  filePath={filePath}
-                  onChangeFilePath={setFilePath}
-                  onOpenPath={
-                    client.openFile ? handleOpenPath : undefined
-                  }
-                  onSavePath={
-                    client.saveFile ? handleSavePath : undefined
-                  }
-                />
-              </TabsContent>
 
               <TabsContent
                 value="engine"
@@ -951,6 +926,31 @@ export function App() {
                   onTogglePin={() => setMatePinned((p) => !p)}
                   currentKey={currentKey}
                   onChangeForm={setMateForm}
+                />
+              </TabsContent>
+
+              <TabsContent value="session" className="min-h-0 overflow-y-auto">
+                <SessionPanel
+                  allMoves={game.allMoves}
+                  ply={game.ply}
+                  evalHistory={evalHistory}
+                  onSelectPly={(p) => void navigateToPly(p)}
+                  onCopyMoves={() => void handleCopyMoves()}
+                  movesText={movesText}
+                  onChangeMovesText={setMovesText}
+                  onLoadText={async (text) => (await loadText(text)) !== null}
+                  records={records}
+                  onLoadRecord={(rec) => void loadRecord(rec)}
+                  native={client.isNative}
+                  onDownloadMoves={() => void handleDownloadMoves()}
+                  filePath={filePath}
+                  onChangeFilePath={setFilePath}
+                  onOpenPath={
+                    client.openFile ? handleOpenPath : undefined
+                  }
+                  onSavePath={
+                    client.saveFile ? handleSavePath : undefined
+                  }
                 />
               </TabsContent>
 
