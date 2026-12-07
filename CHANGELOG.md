@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.8](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.7...v0.1.8) - 2026-12-07
+
+### Other
+
+- Add q. Kaya app icon, favicons, and board color selector ([#25](https://github.com/renju-note/quintet-ai-gui/pull/25))
+- Update quintet to v0.13.1 ([#23](https://github.com/renju-note/quintet-ai-gui/pull/23))
+- Move settings to a modal dialog, add responsive layout ([#24](https://github.com/renju-note/quintet-ai-gui/pull/24))
+- Refactor board controls UI and add file/screenshot operations ([#22](https://github.com/renju-note/quintet-ai-gui/pull/22))
+
 ## [0.1.7](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.6...v0.1.7) - 2026-12-06
 
 ### Other
