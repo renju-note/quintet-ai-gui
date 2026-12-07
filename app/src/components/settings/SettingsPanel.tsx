@@ -97,12 +97,13 @@ export function SettingsPanel({
   );
 }
 
-function StoneDot({ stone }: { stone: string }) {
+function StoneDot({ stone, className }: { stone: string; className?: string }) {
   return (
     <span
       className={cn(
         "size-3.5 shrink-0 rounded-full border border-neutral-500",
         stone,
+        className,
       )}
     />
   );
@@ -134,8 +135,9 @@ function PlayerColumn({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <StoneDot stone={side.stone} />
-        <h2 className="text-sm font-semibold">{side.label}</h2>
+        <StoneDot stone={side.stone} className="size-4" />
+        {/* Below the dialog's title (text-lg). */}
+        <h2 className="text-base font-semibold">{side.label}</h2>
         {custom && (
           <span className="text-xs text-muted-foreground">(Custom)</span>
         )}
@@ -300,26 +302,26 @@ function EngineSection({
   );
 }
 
-/** A read-only path, cut off at the right, shown in full while focused. */
+/** A read-only path that keeps its end in view: a long one is cut off at
+ * the start. Shown in full on hover or focus. */
 function PathField({ path }: { path: string }) {
-  const [focused, setFocused] = useState(false);
   return (
-    <Tooltip open={focused}>
+    <Tooltip>
       <TooltipTrigger asChild>
-        <Input
-          readOnly
-          value={path}
+        {/* Right-to-left so that overflow cuts the start; the path itself
+            stays left-to-right inside. */}
+        <div
+          dir="rtl"
+          tabIndex={0}
+          role="textbox"
+          aria-readonly
           aria-label="External engine path"
-          className="h-8 min-w-0 flex-1 truncate font-mono text-xs md:text-xs"
-          onFocus={(e) => {
-            // Keep the start of the path in view rather than the caret's end.
-            const input = e.currentTarget;
-            input.setSelectionRange(0, 0);
-            input.scrollLeft = 0;
-            setFocused(true);
-          }}
-          onBlur={() => setFocused(false)}
-        />
+          className="flex h-8 min-w-0 flex-1 items-center justify-end rounded-md border border-input px-3 font-mono text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+        >
+          <span className="min-w-0 truncate">
+            <bdi dir="ltr">{path}</bdi>
+          </span>
+        </div>
       </TooltipTrigger>
       <TooltipContent className="max-w-96 font-mono break-all">
         {path}
