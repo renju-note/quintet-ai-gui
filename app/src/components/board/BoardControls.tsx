@@ -25,8 +25,11 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -270,37 +273,41 @@ export function BoardControls({
                       : "Custom: set per colour in Settings"}
                 </TooltipContent>
               </Tooltip>
-              <DropdownMenuContent align="start" side="top">
-                <DropdownMenuRadioGroup
-                  value={preset?.name ?? CUSTOM_PRESET}
-                  onValueChange={(name) => {
-                    const p = presets.find((p) => p.name === name);
-                    if (p) onSelectPreset(p);
-                    else onSelectCustom();
-                  }}
-                >
-                  {presets.map((p) => (
-                    <Tooltip key={p.name}>
+              <DropdownMenuContent align="start" side="top" className="w-40">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Time control</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioGroup
+                    value={preset?.name ?? CUSTOM_PRESET}
+                    onValueChange={(name) => {
+                      const p = presets.find((p) => p.name === name);
+                      if (p) onSelectPreset(p);
+                      else onSelectCustom();
+                    }}
+                  >
+                    {presets.map((p) => (
+                      <Tooltip key={p.name}>
+                        <TooltipTrigger asChild>
+                          <DropdownMenuRadioItem value={p.name}>
+                            {p.label}
+                          </DropdownMenuRadioItem>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">{p.summary}</TooltipContent>
+                      </Tooltip>
+                    ))}
+                    <Tooltip>
                       <TooltipTrigger asChild>
-                        <DropdownMenuRadioItem value={p.name}>
-                          {p.label}
+                        <DropdownMenuRadioItem value={CUSTOM_PRESET}>
+                          Custom
                         </DropdownMenuRadioItem>
                       </TooltipTrigger>
-                      <TooltipContent side="right">{p.summary}</TooltipContent>
+                      <TooltipContent side="right">
+                        Engine, time control and parameters per colour, in
+                        Settings
+                      </TooltipContent>
                     </Tooltip>
-                  ))}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <DropdownMenuRadioItem value={CUSTOM_PRESET}>
-                        Custom
-                      </DropdownMenuRadioItem>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      Engine, time control and parameters per colour, in
-                      Settings
-                    </TooltipContent>
-                  </Tooltip>
-                </DropdownMenuRadioGroup>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -426,16 +433,20 @@ export function BoardControls({
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end" side="top">
-                <DropdownMenuRadioGroup
-                  value={overlay}
-                  onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
-                >
-                  {OVERLAY_MENU.map((item) => (
-                    <DropdownMenuRadioItem key={item.id} value={item.id}>
-                      {item.label}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>On the board</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioGroup
+                    value={overlay}
+                    onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
+                  >
+                    {OVERLAY_MENU.map((item) => (
+                      <DropdownMenuRadioItem key={item.id} value={item.id}>
+                        {item.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
