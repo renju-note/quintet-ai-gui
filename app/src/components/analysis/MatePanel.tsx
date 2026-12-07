@@ -96,7 +96,7 @@ export interface MatePanelProps {
 }
 
 /** The Mate tab: the solver's settings and its latest answer. Solve and Stop
- * are below the board, in Auto's place. */
+ * are below the board, in Start's place. */
 
 export function MatePanel({
   form,

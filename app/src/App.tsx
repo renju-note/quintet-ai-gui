@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   DEFAULT_MATE_FORM,
   MatePanel,
@@ -9,9 +10,14 @@ import { PositionSummary } from "@/components/analysis/PositionSummary";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import { BoardControls } from "@/components/board/BoardControls";
 import { BoardView } from "@/components/board/BoardView";
+import {
+  PasteMovesDialog,
+  PickGameDialog,
+} from "@/components/file/FileDialogs";
 import { SessionPanel } from "@/components/session/SessionPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
 import {
@@ -37,6 +43,7 @@ import {
   resultWinRate,
   type SearchResultDto,
 } from "@/engine/types";
+import { downloadBlob, svgToPng } from "@/lib/image";
 
 interface ThinkingState {
   seq: number;
@@ -94,6 +101,13 @@ function analyzesOnly(s: PlayerSettings): boolean {
   return timeMs === null && maxNodes === 0;
 }
 
+/** How far above the board's bottom edge toasts sit. */
+const TOAST_INSET = 16;
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
 
@@ -104,7 +118,7 @@ export function App() {
     INITIAL_PLAYER,
     INITIAL_PLAYER,
   ]);
-  const [tab, setTab] = useState("session");
+  const [tab, setTab] = useState("engine");
   /** The candidate hovered in the Engine tab. */
   const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
   /** The board point under the cursor: its row in the candidate table is
@@ -132,8 +146,40 @@ export function App() {
   const [status, setStatus] = useState("");
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
-  const [filePath, setFilePath] = useState("");
+  const [pasteOpen, setPasteOpen] = useState(false);
+  /** The browser's file picker, for File > Open off the desktop app. */
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
+  /** Wraps the board, whose SVG Screenshot renders. */
+  const boardRef = useRef<HTMLDivElement>(null);
+  /** Where the board is in the viewport: toasts show over it, centered,
+   * just above its bottom edge. */
+  const [boardBox, setBoardBox] = useState<{
+    centerX: number;
+    bottomGap: number;
+  } | null>(null);
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = () => {
+      const rect = board.getBoundingClientRect();
+      setBoardBox({
+        centerX: rect.left + rect.width / 2,
+        bottomGap: window.innerHeight - rect.bottom,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(board);
+    window.addEventListener("resize", measure);
+    // In portrait the page scrolls, moving the board.
+    window.addEventListener("scroll", measure, true);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+      window.removeEventListener("scroll", measure, true);
+    };
+  }, []);
   const searchSeqRef = useRef(0);
   const inFlightMoveRef = useRef(false);
   const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
@@ -484,8 +530,10 @@ export function App() {
     [client, stopAutoPlay, stopSearch],
   );
 
+  /** Loads the game in `text`; with several games, offers them to pick
+   * from and gives `"pick"`. */
   const loadText = useCallback(
-    async (text: string) => {
+    async (text: string): Promise<GameSnapshotDto | "pick" | null> => {
       const parsed = await client.parseRecords(text);
       if (parsed.length === 0) {
         if (text.trim() === "") {
@@ -499,8 +547,7 @@ export function App() {
         return loadRecord(parsed[0]);
       }
       setRecords(parsed);
-      setStatus(`${parsed.length} games; pick one from the list`);
-      return null;
+      return "pick";
     },
     [client, loadRecord],
   );
@@ -548,7 +595,6 @@ export function App() {
           setMovesText(startup.moves);
           await loadText(startup.moves);
         } else if (startup.open && client.openFile) {
-          setFilePath(startup.open);
           const content = await client.openFile(startup.open);
           await loadText(content);
         }
@@ -675,7 +721,7 @@ export function App() {
     [shownMateRun, game.stones],
   );
 
-  /** Entering the Mate tab stops the engine: Solve takes Auto's place there.
+  /** Entering the Mate tab stops the engine: Solve takes Start's place there.
    * Leaving it takes its mate off the board. */
   const changeTab = (next: string) => {
     if (next === "mate" && tab !== "mate") {
@@ -720,40 +766,69 @@ export function App() {
     !(enginePlays[sideIndex(game.turn)] && engineSides[sideIndex(game.turn)]);
 
   const handleCopyMoves = async () => {
-    const formatted = await client.formatMoves(game.moves);
-    await navigator.clipboard.writeText(formatted);
-    setStatus("copied");
-  };
-
-  const handleDownloadMoves = async () => {
-    const formatted = await client.formatMoves(game.moves);
-    const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "quintet-game.txt";
-    a.click();
-    URL.revokeObjectURL(url);
-    setStatus(`saved ${game.ply} moves`);
-  };
-
-  const handleOpenPath = async () => {
     try {
-      return (await loadText(await client.openFile!(filePath.trim()))) !== null;
+      const formatted = await client.formatMoves(game.moves);
+      await navigator.clipboard.writeText(formatted);
+      toast.success("Copied the moves");
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : String(err));
-      return false;
+      toast.error("Could not copy the moves", { description: errorText(err) });
     }
   };
 
-  const handleSavePath = async () => {
+  /** File > Open: the system's open dialog, or the browser's file picker. */
+  const handleOpenFile = async () => {
+    if (!client.openGameFile) {
+      fileInputRef.current?.click();
+      return;
+    }
     try {
-      const n = await client.saveFile!(filePath.trim(), game.moves);
-      setStatus(`saved ${n} moves to ${filePath.trim()}`);
-      return true;
+      const text = await client.openGameFile();
+      if (text !== null) await loadText(text);
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : String(err));
-      return false;
+      toast.error("Could not open the file", { description: errorText(err) });
+    }
+  };
+
+  /** File > Save: the system's save dialog, or a download. */
+  const handleSaveFile = async () => {
+    const name = "quintet-game.txt";
+    try {
+      if (client.saveGameFile) {
+        const path = await client.saveGameFile(game.moves, name);
+        if (path !== null) {
+          toast.success("Saved the game", { description: path });
+        }
+      } else {
+        const formatted = await client.formatMoves(game.moves);
+        const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
+        downloadBlob(blob, name);
+        toast.success("Saved the game", { description: name });
+      }
+    } catch (err) {
+      toast.error("Could not save the game", { description: errorText(err) });
+    }
+  };
+
+  /** Saves the board as shown, overlay and all, as a PNG. */
+  const handleScreenshot = async () => {
+    const svg = boardRef.current?.querySelector("svg");
+    if (!svg) return;
+    const name = "quintet-board.png";
+    try {
+      const png = await svgToPng(svg);
+      if (client.saveImage) {
+        const path = await client.saveImage(png, name);
+        if (path !== null) {
+          toast.success("Saved the screenshot", { description: path });
+        }
+      } else {
+        downloadBlob(png, name);
+        toast.success("Saved the screenshot", { description: name });
+      }
+    } catch (err) {
+      toast.error("Could not save the screenshot", {
+        description: errorText(err),
+      });
     }
   };
 
@@ -778,29 +853,31 @@ export function App() {
               it from the tabs: vertical beside them, horizontal above them. */}
           <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
             <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
-              <BoardView
-                stones={game.stones}
-                lastMove={game.lastMove}
-                showNumbers={showNumbers}
-                forbiddens={showForbiddens ? game.forbiddens : []}
-                line={line}
-                lineFirst={lineFirst}
-                lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
-                highlightFirst={
-                  shownOverlay === "pv" || shownMateRun !== undefined
-                }
-                finish={mateFinish}
-                marks={marks}
-                hoverStone={humanToMove ? game.turn : null}
-                focus={
-                  candidateFocus && {
-                    point: candidateFocus,
-                    player: game.turn,
+              <div ref={boardRef}>
+                <BoardView
+                  stones={game.stones}
+                  lastMove={game.lastMove}
+                  showNumbers={showNumbers}
+                  forbiddens={showForbiddens ? game.forbiddens : []}
+                  line={line}
+                  lineFirst={lineFirst}
+                  lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
+                  highlightFirst={
+                    shownOverlay === "pv" || shownMateRun !== undefined
                   }
-                }
-                onPlay={(pt) => void applyPlayMove(pt)}
-                onHoverPoint={setBoardHover}
-              />
+                  finish={mateFinish}
+                  marks={marks}
+                  hoverStone={humanToMove ? game.turn : null}
+                  focus={
+                    candidateFocus && {
+                      point: candidateFocus,
+                      player: game.turn,
+                    }
+                  }
+                  onPlay={(pt) => void applyPlayMove(pt)}
+                  onHoverPoint={setBoardHover}
+                />
+              </div>
 
               <BoardControls
                 canUndo={game.canUndo}
@@ -864,6 +941,11 @@ export function App() {
                   if (playNowMove) void applyPlayMove(playNowMove);
                 }}
                 onSelectOverlay={setOverlay}
+                onCopyMoves={() => void handleCopyMoves()}
+                onScreenshot={() => void handleScreenshot()}
+                onOpenFile={() => void handleOpenFile()}
+                onSaveFile={() => void handleSaveFile()}
+                onPasteMoves={() => setPasteOpen(true)}
               />
             </div>
           </section>
@@ -879,14 +961,14 @@ export function App() {
                 variant="line"
                 className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
               >
-                <TabsTrigger value="session" className="w-20 flex-none">
-                  Session
-                </TabsTrigger>
                 <TabsTrigger value="engine" className="w-20 flex-none">
                   Engine
                 </TabsTrigger>
                 <TabsTrigger value="mate" className="w-20 flex-none">
                   Mate
+                </TabsTrigger>
+                <TabsTrigger value="session" className="w-20 flex-none">
+                  Session
                 </TabsTrigger>
                 <TabsTrigger
                   value="settings"
@@ -895,31 +977,6 @@ export function App() {
                   Settings
                 </TabsTrigger>
               </TabsList>
-
-              <TabsContent value="session" className="min-h-0 overflow-y-auto">
-                <SessionPanel
-                  allMoves={game.allMoves}
-                  ply={game.ply}
-                  evalHistory={evalHistory}
-                  onSelectPly={(p) => void navigateToPly(p)}
-                  onCopyMoves={() => void handleCopyMoves()}
-                  movesText={movesText}
-                  onChangeMovesText={setMovesText}
-                  onLoadText={async (text) => (await loadText(text)) !== null}
-                  records={records}
-                  onLoadRecord={(rec) => void loadRecord(rec)}
-                  native={client.isNative}
-                  onDownloadMoves={() => void handleDownloadMoves()}
-                  filePath={filePath}
-                  onChangeFilePath={setFilePath}
-                  onOpenPath={
-                    client.openFile ? handleOpenPath : undefined
-                  }
-                  onSavePath={
-                    client.saveFile ? handleSavePath : undefined
-                  }
-                />
-              </TabsContent>
 
               <TabsContent
                 value="engine"
@@ -954,6 +1011,15 @@ export function App() {
                 />
               </TabsContent>
 
+              <TabsContent value="session" className="min-h-0 overflow-y-auto">
+                <SessionPanel
+                  allMoves={game.allMoves}
+                  ply={game.ply}
+                  evalHistory={evalHistory}
+                  onSelectPly={(p) => void navigateToPly(p)}
+                />
+              </TabsContent>
+
               <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                 <SettingsPanel
                   onPickExternal={client.pickEngineFile}
@@ -975,6 +1041,56 @@ export function App() {
           </section>
         </main>
       </div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        className="hidden"
+        accept=".txt,.tsv,.psq,.renju,text/plain"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void file.text().then(loadText);
+          e.target.value = "";
+        }}
+      />
+      <PasteMovesDialog
+        open={pasteOpen}
+        onOpenChange={setPasteOpen}
+        text={movesText}
+        onChangeText={setMovesText}
+        onLoad={async (text) => (await loadText(text)) !== null}
+      />
+      <PickGameDialog
+        records={records}
+        onPick={(rec) => {
+          setRecords([]);
+          void loadRecord(rec);
+        }}
+        onCancel={() => setRecords([])}
+      />
+      {/* Over the board, just above its bottom edge; on screens wider than
+          Sonner's mobile layout, centered on the board rather than the
+          window (in that layout the board spans the window). */}
+      <Toaster
+        position="bottom-center"
+        className="min-[601px]:left-(--board-center)!"
+        offset={
+          boardBox === null
+            ? undefined
+            : { bottom: boardBox.bottomGap + TOAST_INSET }
+        }
+        mobileOffset={
+          boardBox === null
+            ? undefined
+            : { bottom: boardBox.bottomGap + TOAST_INSET }
+        }
+        style={
+          boardBox === null
+            ? undefined
+            : ({
+                "--board-center": `${boardBox.centerX}px`,
+              } as React.CSSProperties)
+        }
+      />
     </TooltipProvider>
   );
 }

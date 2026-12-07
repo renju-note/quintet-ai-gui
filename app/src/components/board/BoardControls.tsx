@@ -1,17 +1,31 @@
 import {
+  Ban,
+  Camera,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardPaste,
+  Copy,
+  EllipsisVertical,
+  Eye,
+  FileIcon,
+  FolderOpen,
+  Gauge,
   Hash,
+  Infinity as NoTimeLimit,
+  type LucideIcon,
   Play,
-  Repeat,
   RotateCcw,
+  Route,
+  Save,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Square,
+  Target,
+  Timer,
   X,
 } from "lucide-react";
-import { useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,10 +39,16 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Tooltip,
   TooltipContent,
@@ -46,10 +66,15 @@ import { cn } from "@/lib/utils";
  * on narrow screens they drop their labels like the navigation buttons. */
 const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
 /** On narrow screens (phones held upright) the labels drop to keep one row. */
-const NAV_BUTTON_CLASS = "w-22 max-sm:w-9 max-sm:px-0";
 const NAV_LABEL_CLASS = "max-sm:sr-only";
-const TOGGLE_ACTIVE_CLASS =
-  "border-neutral-600 bg-neutral-600 text-white hover:bg-neutral-700 hover:text-white dark:border-neutral-500 dark:bg-neutral-600 dark:text-white dark:hover:bg-neutral-500 dark:hover:text-white";
+/** The preset menu's value for "Custom". */
+const CUSTOM_PRESET = "";
+const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
+  none: Ban,
+  eval: Gauge,
+  pv: Route,
+  candidates: Target,
+};
 
 export interface MateControls {
   /** The Mate tab's settings are valid and nothing runs. */
@@ -70,15 +95,15 @@ export interface BoardControlsProps {
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
-  /** In the Mate tab: Solve (or Stop while it runs) takes Auto's place, and
+  /** In the Mate tab: Solve (or Stop while it runs) takes Start's place, and
    * the preset and overlay menus are off, the engine and its overlay being
    * unused there. */
   mate: MateControls | null;
-  /** Auto mode: the engine plays both colours. */
+  /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
-  /** The colours the engine plays in Auto mode (not set to Manual). */
+  /** The colours the engine plays after Start (not set to Manual). */
   engineSides: [boolean, boolean];
-  /** Auto mode has a move ready that Play can make at once. */
+  /** The engine has a move ready that Play can make at once. */
   canPlayNow: boolean;
   onReset: () => void;
   onFirst: () => void;
@@ -92,9 +117,37 @@ export interface BoardControlsProps {
   onSelectCustom: () => void;
   onStartAuto: () => void;
   onStopAuto: () => void;
-  /** Plays the engine's current best move, staying in Auto mode. */
+  /** Plays the engine's current best move, the engine playing on. */
   onPlayNow: () => void;
   onSelectOverlay: (overlay: BoardOverlay) => void;
+  /** Copies the moves to the clipboard. */
+  onCopyMoves: () => void;
+  /** Saves the board as shown as a PNG. */
+  onScreenshot: () => void;
+  /** Opens a game file. */
+  onOpenFile: () => void;
+  /** Saves the game to a file. */
+  onSaveFile: () => void;
+  /** Asks for moves as text. */
+  onPasteMoves: () => void;
+}
+
+/** An outline icon button named by its tooltip. */
+function IconButton({
+  label,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A span keeps the tooltip while the button is disabled. */}
+        <span className="flex">
+          <Button variant="outline" size="icon" aria-label={label} {...props} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function BoardControls({
@@ -122,11 +175,14 @@ export function BoardControls({
   onStopAuto,
   onPlayNow,
   onSelectOverlay,
+  onCopyMoves,
+  onScreenshot,
+  onOpenFile,
+  onSaveFile,
+  onPasteMoves,
 }: BoardControlsProps) {
-  const [presetOpen, setPresetOpen] = useState(false);
-  const [overlayOpen, setOverlayOpen] = useState(false);
   const menusDisabled = mate !== null;
-  const autoTooltip =
+  const startTooltip =
     engineSides[0] && engineSides[1]
       ? "The engine plays both colours"
       : engineSides[0]
@@ -140,131 +196,160 @@ export function BoardControls({
       {/* Row 1: midpoint between Undo and Redo always aligns with the board center */}
       <div className="grid grid-cols-2 items-center gap-1">
         <div className="flex items-center justify-end gap-1">
-          <AlertDialog>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn("mr-auto", NAV_BUTTON_CLASS)}
-                  >
-                    <RotateCcw />
-                    <span className={NAV_LABEL_CLASS}>Reset</span>
-                  </Button>
-                </AlertDialogTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Reset the board for a new game</TooltipContent>
-            </Tooltip>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset the board?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  The moves on the board are discarded.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <div className="mr-auto flex items-center gap-1">
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="File">
+                      <FileIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>File</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="start" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>File</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={onOpenFile}>
+                    <FolderOpen />
+                    Open
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onSaveFile}>
+                    <Save />
+                    Save
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onPasteMoves}>
+                    <ClipboardPaste />
+                    Paste moves
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canUndo}
-            onClick={onFirst}
-            aria-label="First move"
-          >
+            <AlertDialog>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="Reset">
+                      <RotateCcw />
+                    </Button>
+                  </AlertDialogTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Reset the board for a new game</TooltipContent>
+              </Tooltip>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Reset the board?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The moves on the board are discarded.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+
+          <IconButton label="First move" disabled={!canUndo} onClick={onFirst}>
             <SkipBack />
-            <span className={NAV_LABEL_CLASS}>First</span>
-          </Button>
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canUndo}
-            onClick={onUndo}
-            aria-label="Undo move"
-          >
+          </IconButton>
+          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
             <ChevronLeft />
-            <span className={NAV_LABEL_CLASS}>Undo</span>
-          </Button>
+          </IconButton>
         </div>
 
         <div className="flex items-center justify-start gap-1">
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canRedo}
-            onClick={onRedo}
-            aria-label="Redo move"
-          >
-            <span className={NAV_LABEL_CLASS}>Redo</span>
+          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
             <ChevronRight />
-          </Button>
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canRedo}
-            onClick={onLast}
-            aria-label="Last move"
-          >
-            <span className={NAV_LABEL_CLASS}>Last</span>
+          </IconButton>
+          <IconButton label="Last move" disabled={!canRedo} onClick={onLast}>
             <SkipForward />
-          </Button>
+          </IconButton>
 
           <div className="ml-auto flex items-center gap-1">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className={showNumbers ? TOGGLE_ACTIVE_CLASS : undefined}
-                  onClick={onToggleNumbers}
-                  aria-label="Toggle move numbers"
-                >
-                  <Hash />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Move numbers</TooltipContent>
-            </Tooltip>
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Display options"
+                    >
+                      <Eye />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Display options</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Display options</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={showNumbers}
+                    onCheckedChange={onToggleNumbers}
+                  >
+                    <Hash />
+                    Move numbers
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={showForbiddens}
+                    onCheckedChange={onToggleForbiddens}
+                  >
+                    <X />
+                    Forbidden points
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className={showForbiddens ? TOGGLE_ACTIVE_CLASS : undefined}
-                  onClick={onToggleForbiddens}
-                  aria-label="Toggle Black forbidden points"
-                >
-                  <X />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Black&apos;s forbidden points</TooltipContent>
-            </Tooltip>
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="Actions">
+                      <EllipsisVertical />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Actions</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={onCopyMoves}>
+                    <Copy />
+                    Copy moves
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onScreenshot}>
+                    <Camera />
+                    Screenshot
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
 
-      {/* Row 2: center of the Auto button (or of the Play/Stop pair) aligns with the board center */}
+      {/* Row 2: center of the Start button (or of the Play/Stop pair) aligns with the board center */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center justify-end gap-1">
           <div className="mr-auto flex items-center gap-1">
-            <Popover
-              open={presetOpen && !menusDisabled}
-              onOpenChange={setPresetOpen}
-            >
+            <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>
                   {/* A span keeps the tooltip while the button is disabled. */}
                   <span className="flex">
-                    <PopoverTrigger asChild>
+                    <DropdownMenuTrigger asChild>
                       <Button variant="outline" disabled={menusDisabled}>
                         {preset?.label ?? "Custom"}
                         <ChevronUp />
                       </Button>
-                    </PopoverTrigger>
+                    </DropdownMenuTrigger>
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -275,46 +360,44 @@ export function BoardControls({
                       : "Custom: set per colour in Settings"}
                 </TooltipContent>
               </Tooltip>
-              <PopoverContent align="start" side="top">
-                <div className="flex flex-col gap-1">
-                  {presets.map((p) => (
-                    <Tooltip key={p.name}>
+              <DropdownMenuContent align="start" side="top" className="w-40">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Time control</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={preset?.name ?? CUSTOM_PRESET}
+                    onValueChange={(name) => {
+                      const p = presets.find((p) => p.name === name);
+                      if (p) onSelectPreset(p);
+                      else onSelectCustom();
+                    }}
+                  >
+                    {presets.map((p) => (
+                      <Tooltip key={p.name}>
+                        <TooltipTrigger asChild>
+                          <DropdownMenuRadioItem value={p.name}>
+                            {p.turnMs > 0 ? <Timer /> : <NoTimeLimit />}
+                            {p.label}
+                          </DropdownMenuRadioItem>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">{p.summary}</TooltipContent>
+                      </Tooltip>
+                    ))}
+                    <Tooltip>
                       <TooltipTrigger asChild>
-                        <Button
-                          variant={preset?.name === p.name ? "secondary" : "ghost"}
-                          className="justify-start"
-                          onClick={() => {
-                            onSelectPreset(p);
-                            setPresetOpen(false);
-                          }}
-                        >
-                          {p.label}
-                        </Button>
+                        <DropdownMenuRadioItem value={CUSTOM_PRESET}>
+                          <SlidersHorizontal />
+                          Custom
+                        </DropdownMenuRadioItem>
                       </TooltipTrigger>
-                      <TooltipContent side="right">{p.summary}</TooltipContent>
+                      <TooltipContent side="right">
+                        Engine, time control and parameters per colour, in
+                        Settings
+                      </TooltipContent>
                     </Tooltip>
-                  ))}
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant={preset === null ? "secondary" : "ghost"}
-                        className="justify-start"
-                        onClick={() => {
-                          onSelectCustom();
-                          setPresetOpen(false);
-                        }}
-                      >
-                        Custom
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent side="right">
-                      Engine, time control and parameters per colour, in
-                      Settings
-                    </TooltipContent>
-                  </Tooltip>
-                </div>
-              </PopoverContent>
-            </Popover>
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
 
@@ -388,7 +471,7 @@ export function BoardControls({
                   <span className={NAV_LABEL_CLASS}>Stop</span>
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>Stop Auto mode</TooltipContent>
+              <TooltipContent>Stop the engine playing</TooltipContent>
             </Tooltip>
           </div>
         ) : (
@@ -401,26 +484,23 @@ export function BoardControls({
                   disabled={!engineSides[0] && !engineSides[1]}
                   onClick={onStartAuto}
                 >
-                  <Repeat />
-                  Auto
+                  <Play />
+                  Start
                 </Button>
               </span>
             </TooltipTrigger>
-            <TooltipContent>{autoTooltip}</TooltipContent>
+            <TooltipContent>{startTooltip}</TooltipContent>
           </Tooltip>
         )}
 
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
-            <Popover
-              open={overlayOpen && !menusDisabled}
-              onOpenChange={setOverlayOpen}
-            >
+            <DropdownMenu>
               <Tooltip>
                 <TooltipTrigger asChild>
                   {/* A span keeps the tooltip while the button is disabled. */}
                   <span className="flex max-w-full">
-                    <PopoverTrigger asChild>
+                    <DropdownMenuTrigger asChild>
                       <Button
                         variant="outline"
                         className="max-w-full"
@@ -431,7 +511,7 @@ export function BoardControls({
                         </span>
                         <ChevronUp />
                       </Button>
-                    </PopoverTrigger>
+                    </DropdownMenuTrigger>
                   </span>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -440,24 +520,26 @@ export function BoardControls({
                     : "On the board"}
                 </TooltipContent>
               </Tooltip>
-              <PopoverContent align="end" side="top">
-                <div className="flex flex-col gap-1">
-                  {OVERLAY_MENU.map((item) => (
-                    <Button
-                      key={item.id}
-                      variant={overlay === item.id ? "secondary" : "ghost"}
-                      className="justify-start"
-                      onClick={() => {
-                        onSelectOverlay(item.id);
-                        setOverlayOpen(false);
-                      }}
-                    >
-                      {item.label}
-                    </Button>
-                  ))}
-                </div>
-              </PopoverContent>
-            </Popover>
+              <DropdownMenuContent align="end" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>On the board</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={overlay}
+                    onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
+                  >
+                    {OVERLAY_MENU.map((item) => {
+                      const Icon = OVERLAY_ICONS[item.id];
+                      return (
+                        <DropdownMenuRadioItem key={item.id} value={item.id}>
+                          <Icon />
+                          {item.label}
+                        </DropdownMenuRadioItem>
+                      );
+                    })}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>
