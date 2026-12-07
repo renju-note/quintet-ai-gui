@@ -1,16 +1,26 @@
 import {
+  Ban,
   Camera,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
   Copy,
   EllipsisVertical,
-  Menu,
+  Eye,
+  Gauge,
+  Hash,
+  Infinity as NoTimeLimit,
+  type LucideIcon,
   Play,
   RotateCcw,
+  Route,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Square,
+  Target,
+  Timer,
+  X,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -56,6 +66,12 @@ const NAV_BUTTON_CLASS = "w-22 max-sm:w-9 max-sm:px-0";
 const NAV_LABEL_CLASS = "max-sm:sr-only";
 /** The preset menu's value for "Custom". */
 const CUSTOM_PRESET = "";
+const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
+  none: Ban,
+  eval: Gauge,
+  pv: Route,
+  candidates: Target,
+};
 
 export interface MateControls {
   /** The Mate tab's settings are valid and nothing runs. */
@@ -233,23 +249,25 @@ export function BoardControls({
                     className="ml-auto"
                     aria-label="Display options"
                   >
-                    <Menu />
+                    <Eye />
                   </Button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
               <TooltipContent>Display options</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" side="top" className="w-44">
+            <DropdownMenuContent align="end" side="top">
               <DropdownMenuCheckboxItem
                 checked={showNumbers}
                 onCheckedChange={onToggleNumbers}
               >
+                <Hash />
                 Move numbers
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={showForbiddens}
                 onCheckedChange={onToggleForbiddens}
               >
+                <X />
                 Forbidden points
               </DropdownMenuCheckboxItem>
             </DropdownMenuContent>
@@ -266,7 +284,7 @@ export function BoardControls({
               </TooltipTrigger>
               <TooltipContent>Actions</TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" side="top" className="w-44">
+            <DropdownMenuContent align="end" side="top">
               <DropdownMenuItem onSelect={onCopyMoves}>
                 <Copy />
                 Copy moves
@@ -320,6 +338,7 @@ export function BoardControls({
                       <Tooltip key={p.name}>
                         <TooltipTrigger asChild>
                           <DropdownMenuRadioItem value={p.name}>
+                            {p.turnMs > 0 ? <Timer /> : <NoTimeLimit />}
                             {p.label}
                           </DropdownMenuRadioItem>
                         </TooltipTrigger>
@@ -329,6 +348,7 @@ export function BoardControls({
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <DropdownMenuRadioItem value={CUSTOM_PRESET}>
+                          <SlidersHorizontal />
                           Custom
                         </DropdownMenuRadioItem>
                       </TooltipTrigger>
@@ -470,11 +490,15 @@ export function BoardControls({
                     value={overlay}
                     onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
                   >
-                    {OVERLAY_MENU.map((item) => (
-                      <DropdownMenuRadioItem key={item.id} value={item.id}>
-                        {item.label}
-                      </DropdownMenuRadioItem>
-                    ))}
+                    {OVERLAY_MENU.map((item) => {
+                      const Icon = OVERLAY_ICONS[item.id];
+                      return (
+                        <DropdownMenuRadioItem key={item.id} value={item.id}>
+                          <Icon />
+                          {item.label}
+                        </DropdownMenuRadioItem>
+                      );
+                    })}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
