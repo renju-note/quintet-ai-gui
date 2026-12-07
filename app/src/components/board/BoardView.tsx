@@ -6,6 +6,49 @@ import type {
   PointDto,
   StoneDto,
 } from "@/engine/types";
+import { cn } from "@/lib/utils";
+
+export type BoardColor = "kaya" | "matcha" | "washi";
+
+export interface BoardTheme {
+  id: BoardColor;
+  label: string;
+  /** Three-stop diagonal gradient across the board surface. */
+  surface: readonly [string, string, string];
+  /** Grid lines, star points and coordinate labels. */
+  grid: string;
+  /** Stone drop-shadow tint. */
+  shadow: string;
+  /** Outer frame border class. */
+  borderClass: string;
+}
+
+export const BOARD_COLORS: readonly BoardTheme[] = [
+  {
+    id: "kaya",
+    label: "Kaya",
+    surface: ["#e8c87e", "#dcb35c", "#cfa047"],
+    grid: "#4a3714",
+    shadow: "#2a1d08",
+    borderClass: "border-amber-900/25",
+  },
+  {
+    id: "matcha",
+    label: "Matcha",
+    surface: ["#7fa38d", "#6f937d", "#5f846e"],
+    grid: "#1c2e23",
+    shadow: "#132118",
+    borderClass: "border-emerald-950/25",
+  },
+  {
+    id: "washi",
+    label: "Washi",
+    surface: ["#e2dacb", "#d8cfbe", "#cfc5b2"],
+    grid: "#3a332a",
+    shadow: "#2e261c",
+    borderClass: "border-stone-700/25",
+  },
+];
 
 const BOARD_SIZE = 15;
 const CELL = 40;
@@ -24,6 +67,7 @@ export interface BoardViewProps {
   stones: StoneDto[];
   lastMove: PointDto | null;
   showNumbers: boolean;
+  boardColor?: BoardColor;
   forbiddens: PointDto[];
   line: PointDto[];
   lineFirst: PlayerDto;
@@ -57,6 +101,7 @@ export function BoardView({
   stones,
   lastMove,
   showNumbers,
+  boardColor = "kaya",
   forbiddens,
   line,
   lineFirst,
@@ -70,6 +115,7 @@ export function BoardView({
   onHoverPoint,
 }: BoardViewProps) {
   const [hovered, setHovered] = useState<PointDto | null>(null);
+  const theme = BOARD_COLORS.find((c) => c.id === boardColor) ?? BOARD_COLORS[0];
 
   useEffect(() => {
     onHoverPoint?.(hovered);
@@ -94,9 +140,15 @@ export function BoardView({
   };
 
   return (
-    // The wood colour under the translucent border: without it the page shows
+    // The board colour under the translucent border: without it the page shows
     // through as a pale line at the board's edge.
-    <div className="relative aspect-square w-full select-none overflow-hidden rounded-lg border border-amber-900/25 bg-[#dcb35c] shadow-sm">
+    <div
+      className={cn(
+        "relative aspect-square w-full select-none overflow-hidden rounded-lg border shadow-sm",
+        theme.borderClass,
+      )}
+      style={{ backgroundColor: theme.surface[1] }}
+    >
       <svg
         viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
         className="block h-full w-full cursor-pointer touch-manipulation"
@@ -110,10 +162,10 @@ export function BoardView({
         aria-label="15 by 15 Renju board"
       >
         <defs>
-          <linearGradient id="board-wood" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#e2bc6b" />
-            <stop offset="50%" stopColor="#dcb35c" />
-            <stop offset="100%" stopColor="#d2a54c" />
+          <linearGradient id="board-surface" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={theme.surface[0]} />
+            <stop offset="50%" stopColor={theme.surface[1]} />
+            <stop offset="100%" stopColor={theme.surface[2]} />
           </linearGradient>
           <radialGradient id="stone-black" cx="35%" cy="30%" r="70%">
             <stop offset="0%" stopColor="#3a3a3a" />
@@ -130,17 +182,17 @@ export function BoardView({
               dx="0.8"
               dy="1.4"
               stdDeviation="1.2"
-              floodColor="#2a1d08"
+              floodColor={theme.shadow}
               floodOpacity="0.35"
             />
           </filter>
         </defs>
 
         {/* Board surface */}
-        <rect x={0} y={0} width={VIEW_SIZE} height={VIEW_SIZE} fill="url(#board-wood)" />
+        <rect x={0} y={0} width={VIEW_SIZE} height={VIEW_SIZE} fill="url(#board-surface)" />
 
         {/* Grid lines */}
-        <g stroke="#4a3714" strokeWidth={1.15} strokeOpacity={0.85}>
+        <g stroke={theme.grid} strokeWidth={1.15} strokeOpacity={0.85}>
           {Array.from({ length: BOARD_SIZE }, (_, i) => (
             <g key={i}>
               <line
@@ -160,7 +212,7 @@ export function BoardView({
         </g>
 
         {/* Star points */}
-        <g fill="#4a3714">
+        <g fill={theme.grid}>
           {STAR_POINTS.map(([sx, sy]) => (
             <circle
               key={`${sx}-${sy}`}
@@ -173,7 +225,7 @@ export function BoardView({
 
         {/* Coordinates */}
         <g
-          fill="#4a3714"
+          fill={theme.grid}
           fontSize={CELL * 0.36}
           fontWeight={500}
           textAnchor="middle"
