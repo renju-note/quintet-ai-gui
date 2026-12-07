@@ -29,7 +29,6 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -276,7 +275,6 @@ export function BoardControls({
               <DropdownMenuContent align="start" side="top" className="w-40">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>Time control</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
                   <DropdownMenuRadioGroup
                     value={preset?.name ?? CUSTOM_PRESET}
                     onValueChange={(name) => {
@@ -435,7 +433,6 @@ export function BoardControls({
               <DropdownMenuContent align="end" side="top">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>On the board</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
                   <DropdownMenuRadioGroup
                     value={overlay}
                     onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
