@@ -89,6 +89,9 @@ const INITIAL_PLAYER: PlayerSettings = {
   params: { multipv: 225 },
 };
 
+/** H8, the centre: the built-in engine's first move on the empty board. */
+const OPENING_MOVE: PointDto = { x: 7, y: 7 };
+
 function sideIndex(turn: "black" | "white"): 0 | 1 {
   return turn === "black" ? 0 : 1;
 }
@@ -628,6 +631,12 @@ export function App() {
       enginePlaysRef.current[sideIdx] &&
       !players[sideIdx].manual
     ) {
+      // On the empty board the built-in engine opens at H8 at once, whatever
+      // its time control: there is nothing to search.
+      if (game.moves.length === 0 && players[sideIdx].engine === "alphabeta") {
+        void applyPlayMove(OPENING_MOVE);
+        return;
+      }
       const name = engineDisplayName(players[sideIdx]);
       const existing = analyses.find(
         (a) => a.engine === name && a.ply === game.ply,
