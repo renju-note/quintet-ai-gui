@@ -11,6 +11,11 @@ import type {
   StartupArgsDto,
 } from "./types";
 
+const GAME_FILTERS = [
+  { name: "Game record", extensions: ["txt", "tsv", "psq", "renju"] },
+  { name: "All files", extensions: ["*"] },
+];
+
 export class TauriEngineClient implements EngineClient {
   readonly isNative = true;
   /** External engines run as child processes, so only on the desktop. */
@@ -23,6 +28,29 @@ export class TauriEngineClient implements EngineClient {
           directory: false,
         });
         return typeof path === "string" ? path : null;
+      };
+  readonly openGameFile = isMobile()
+    ? undefined
+    : async (): Promise<string | null> => {
+        const path = await open({
+          title: "Open a game",
+          multiple: false,
+          directory: false,
+          filters: GAME_FILTERS,
+        });
+        return typeof path === "string" ? this.openFile(path) : null;
+      };
+  readonly saveGameFile = isMobile()
+    ? undefined
+    : async (moves: PointDto[], name: string): Promise<string | null> => {
+        const path = await save({
+          title: "Save the game",
+          defaultPath: name,
+          filters: GAME_FILTERS,
+        });
+        if (path === null) return null;
+        await this.saveFile(path, moves);
+        return path;
       };
   readonly saveImage = isMobile()
     ? undefined

@@ -4,9 +4,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardPaste,
   Copy,
   EllipsisVertical,
   Eye,
+  FileIcon,
+  FolderOpen,
   Gauge,
   Hash,
   Infinity as NoTimeLimit,
@@ -14,6 +17,7 @@ import {
   Play,
   RotateCcw,
   Route,
+  Save,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -62,7 +66,6 @@ import { cn } from "@/lib/utils";
  * on narrow screens they drop their labels like the navigation buttons. */
 const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
 /** On narrow screens (phones held upright) the labels drop to keep one row. */
-const NAV_BUTTON_CLASS = "w-22 max-sm:w-9 max-sm:px-0";
 const NAV_LABEL_CLASS = "max-sm:sr-only";
 /** The preset menu's value for "Custom". */
 const CUSTOM_PRESET = "";
@@ -121,6 +124,30 @@ export interface BoardControlsProps {
   onCopyMoves: () => void;
   /** Saves the board as shown as a PNG. */
   onScreenshot: () => void;
+  /** Opens a game file. */
+  onOpenFile: () => void;
+  /** Saves the game to a file. */
+  onSaveFile: () => void;
+  /** Asks for moves as text. */
+  onPasteMoves: () => void;
+}
+
+/** An outline icon button named by its tooltip. */
+function IconButton({
+  label,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* A span keeps the tooltip while the button is disabled. */}
+        <span className="flex">
+          <Button variant="outline" size="icon" aria-label={label} {...props} />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function BoardControls({
@@ -150,6 +177,9 @@ export function BoardControls({
   onSelectOverlay,
   onCopyMoves,
   onScreenshot,
+  onOpenFile,
+  onSaveFile,
+  onPasteMoves,
 }: BoardControlsProps) {
   const menusDisabled = mate !== null;
   const startTooltip =
@@ -166,135 +196,142 @@ export function BoardControls({
       {/* Row 1: midpoint between Undo and Redo always aligns with the board center */}
       <div className="grid grid-cols-2 items-center gap-1">
         <div className="flex items-center justify-end gap-1">
-          <AlertDialog>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn("mr-auto", NAV_BUTTON_CLASS)}
-                  >
-                    <RotateCcw />
-                    <span className={NAV_LABEL_CLASS}>Reset</span>
-                  </Button>
-                </AlertDialogTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Reset the board for a new game</TooltipContent>
-            </Tooltip>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>Reset the board?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  The moves on the board are discarded.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+          <div className="mr-auto flex items-center gap-1">
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="File">
+                      <FileIcon />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>File</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="start" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>File</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={onOpenFile}>
+                    <FolderOpen />
+                    Open
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onSaveFile}>
+                    <Save />
+                    Save
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onPasteMoves}>
+                    <ClipboardPaste />
+                    Paste moves
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canUndo}
-            onClick={onFirst}
-            aria-label="First move"
-          >
+            <AlertDialog>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <AlertDialogTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="Reset">
+                      <RotateCcw />
+                    </Button>
+                  </AlertDialogTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Reset the board for a new game</TooltipContent>
+              </Tooltip>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Reset the board?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The moves on the board are discarded.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+
+          <IconButton label="First move" disabled={!canUndo} onClick={onFirst}>
             <SkipBack />
-            <span className={NAV_LABEL_CLASS}>First</span>
-          </Button>
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canUndo}
-            onClick={onUndo}
-            aria-label="Undo move"
-          >
+          </IconButton>
+          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
             <ChevronLeft />
-            <span className={NAV_LABEL_CLASS}>Undo</span>
-          </Button>
+          </IconButton>
         </div>
 
         <div className="flex items-center justify-start gap-1">
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canRedo}
-            onClick={onRedo}
-            aria-label="Redo move"
-          >
-            <span className={NAV_LABEL_CLASS}>Redo</span>
+          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
             <ChevronRight />
-          </Button>
-          <Button
-            variant="outline"
-            className={NAV_BUTTON_CLASS}
-            disabled={!canRedo}
-            onClick={onLast}
-            aria-label="Last move"
-          >
-            <span className={NAV_LABEL_CLASS}>Last</span>
+          </IconButton>
+          <IconButton label="Last move" disabled={!canRedo} onClick={onLast}>
             <SkipForward />
-          </Button>
+          </IconButton>
 
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    className="ml-auto"
-                    aria-label="Display options"
+          <div className="ml-auto flex items-center gap-1">
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="icon"
+                      aria-label="Display options"
+                    >
+                      <Eye />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Display options</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Display options</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={showNumbers}
+                    onCheckedChange={onToggleNumbers}
                   >
-                    <Eye />
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Display options</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" side="top">
-              <DropdownMenuCheckboxItem
-                checked={showNumbers}
-                onCheckedChange={onToggleNumbers}
-              >
-                <Hash />
-                Move numbers
-              </DropdownMenuCheckboxItem>
-              <DropdownMenuCheckboxItem
-                checked={showForbiddens}
-                onCheckedChange={onToggleForbiddens}
-              >
-                <X />
-                Forbidden points
-              </DropdownMenuCheckboxItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                    <Hash />
+                    Move numbers
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={showForbiddens}
+                    onCheckedChange={onToggleForbiddens}
+                  >
+                    <X />
+                    Forbidden points
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon" aria-label="Actions">
-                    <EllipsisVertical />
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent>Actions</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align="end" side="top">
-              <DropdownMenuItem onSelect={onCopyMoves}>
-                <Copy />
-                Copy moves
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onScreenshot}>
-                <Camera />
-                Screenshot
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            <DropdownMenu>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="icon" aria-label="Actions">
+                      <EllipsisVertical />
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent>Actions</TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" side="top">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                  <DropdownMenuItem onSelect={onCopyMoves}>
+                    <Copy />
+                    Copy moves
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onScreenshot}>
+                    <Camera />
+                    Screenshot
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </div>
 

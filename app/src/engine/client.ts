@@ -36,6 +36,14 @@ export interface EngineClient {
   playMove(moves: PointDto[], x: number, y: number): Promise<GameSnapshotDto>;
   openFile?(path: string): Promise<string>;
   saveFile?(path: string, moves: PointDto[]): Promise<number>;
+  /** Asks for a game file with the system's open dialog and reads it, or
+   * gives `null` when cancelled. Only on the desktop app; elsewhere the
+   * browser's file picker. */
+  openGameFile?: () => Promise<string | null>;
+  /** Writes the moves where the system's save dialog says, giving the path,
+   * or `null` when cancelled. Only on the desktop app; elsewhere the browser
+   * downloads them. */
+  saveGameFile?: (moves: PointDto[], name: string) => Promise<string | null>;
   /** Saves a PNG where the system's save dialog says, giving the path, or
    * `null` when cancelled. Only on the desktop app; elsewhere the browser
    * downloads it. */
