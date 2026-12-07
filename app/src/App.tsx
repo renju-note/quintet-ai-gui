@@ -16,6 +16,12 @@ import {
 } from "@/components/file/FileDialogs";
 import { SessionPanel } from "@/components/session/SessionPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -42,8 +48,10 @@ import {
   type RecordDto,
   resultWinRate,
   type SearchResultDto,
+  shownPresets,
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 interface ThinkingState {
   seq: number;
@@ -89,6 +97,9 @@ const INITIAL_PLAYER: PlayerSettings = {
   params: { multipv: 225 },
 };
 
+/** H8, the centre: the built-in engine's first move on the empty board. */
+const OPENING_MOVE: PointDto = { x: 7, y: 7 };
+
 function sideIndex(turn: "black" | "white"): 0 | 1 {
   return turn === "black" ? 0 : 1;
 }
@@ -119,6 +130,9 @@ export function App() {
     INITIAL_PLAYER,
   ]);
   const [tab, setTab] = useState("engine");
+  /** The per-colour settings, opened by "Custom" in the time control menu. */
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const portrait = useMediaQuery("(orientation: portrait)");
   /** The candidate hovered in the Engine tab. */
   const [candidateFocus, setCandidateFocus] = useState<PointDto | null>(null);
   /** The board point under the cursor: its row in the candidate table is
@@ -558,7 +572,7 @@ export function App() {
     (async () => {
       try {
         const [loadedPresets, loadedParams, startup] = await Promise.all([
-          client.listPresets(),
+          client.listPresets().then(shownPresets),
           client.listEngineParams(),
           client.getStartupArgs(),
         ]);
@@ -628,6 +642,12 @@ export function App() {
       enginePlaysRef.current[sideIdx] &&
       !players[sideIdx].manual
     ) {
+      // On the empty board the built-in engine opens at H8 at once, whatever
+      // its time control: there is nothing to search.
+      if (game.moves.length === 0 && players[sideIdx].engine === "alphabeta") {
+        void applyPlayMove(OPENING_MOVE);
+        return;
+      }
       const name = engineDisplayName(players[sideIdx]);
       const existing = analyses.find(
         (a) => a.engine === name && a.ply === game.ply,
@@ -934,7 +954,11 @@ export function App() {
                     },
                   ])
                 }
-                onSelectCustom={() => changeTab("settings")}
+                // After the menu has closed and given focus back to its
+                // button, so that the dialog keeps the focus.
+                onSelectCustom={() =>
+                  window.setTimeout(() => setSettingsOpen(true))
+                }
                 onStartAuto={() => setEnginePlays([true, true])}
                 onStopAuto={stopAutoPlay}
                 onPlayNow={() => {
@@ -969,12 +993,6 @@ export function App() {
                 </TabsTrigger>
                 <TabsTrigger value="session" className="w-20 flex-none">
                   Session
-                </TabsTrigger>
-                <TabsTrigger
-                  value="settings"
-                  className="ml-auto w-20 flex-none"
-                >
-                  Settings
                 </TabsTrigger>
               </TabsList>
 
@@ -1020,19 +1038,6 @@ export function App() {
                 />
               </TabsContent>
 
-              <TabsContent value="settings" className="min-h-0 overflow-y-auto">
-                <SettingsPanel
-                  onPickExternal={client.pickEngineFile}
-                  presets={presets}
-                  engineParams={engineParams}
-                  players={players}
-                  onChange={(idx, next) =>
-                    setPlayers((prev) =>
-                      idx === 0 ? [next, prev[1]] : [prev[0], next],
-                    )
-                  }
-                />
-              </TabsContent>
             </Tabs>
 
             {status && (
@@ -1041,6 +1046,40 @@ export function App() {
           </section>
         </main>
       </div>
+      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          // Focus the dialog itself: focusing its first button would pop up
+          // the button's tooltip.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+          className={
+            portrait
+              ? "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-lg"
+              : // As tall as the screen allows, whatever it shows, so that its
+                // size stays put when its contents change.
+                "flex h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
+          }
+        >
+          <DialogHeader className="shrink-0 text-left">
+            <DialogTitle>Settings</DialogTitle>
+          </DialogHeader>
+          <SettingsPanel
+            layout={portrait ? "tabs" : "columns"}
+            onPickExternal={client.pickEngineFile}
+            presets={presets}
+            engineParams={engineParams}
+            players={players}
+            onChange={(idx, next) =>
+              setPlayers((prev) =>
+                idx === 0 ? [next, prev[1]] : [prev[0], next],
+              )
+            }
+          />
+        </DialogContent>
+      </Dialog>
       <input
         ref={fileInputRef}
         type="file"

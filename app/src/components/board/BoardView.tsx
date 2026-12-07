@@ -94,7 +94,9 @@ export function BoardView({
   };
 
   return (
-    <div className="relative aspect-square w-full select-none overflow-hidden rounded-lg border border-amber-900/25 shadow-sm">
+    // The wood colour under the translucent border: without it the page shows
+    // through as a pale line at the board's edge.
+    <div className="relative aspect-square w-full select-none overflow-hidden rounded-lg border border-amber-900/25 bg-[#dcb35c] shadow-sm">
       <svg
         viewBox={`0 0 ${VIEW_SIZE} ${VIEW_SIZE}`}
         className="block h-full w-full cursor-pointer touch-manipulation"

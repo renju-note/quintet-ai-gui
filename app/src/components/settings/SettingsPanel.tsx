@@ -3,6 +3,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
   TooltipContent,
@@ -26,6 +27,8 @@ export interface SettingsPanelProps {
   engineParams: EngineParamDto[];
   players: [PlayerSettings, PlayerSettings];
   onChange: (idx: 0 | 1, next: PlayerSettings) => void;
+  /** Black and White side by side, or on tabs of their own. */
+  layout?: "columns" | "tabs";
 }
 
 const SIDES = [
@@ -33,35 +36,76 @@ const SIDES = [
   { idx: 1 as const, label: "White", stone: "bg-neutral-50" },
 ];
 
-/** Per-colour engine settings, Black on the left and White on the right:
- * which engine, its time control and the built-in engine's search
- * parameters. */
+/** Per-colour engine settings: which engine, its time control and the
+ * built-in engine's search parameters. Black on the left and White on the
+ * right, or on a tab each. */
 export function SettingsPanel({
   onPickExternal,
   presets,
   engineParams,
   players,
   onChange,
+  layout = "columns",
 }: SettingsPanelProps) {
+  const column = (s: (typeof SIDES)[number]) => (
+    <PlayerColumn
+      side={s}
+      onPickExternal={onPickExternal}
+      presets={presets}
+      engineParams={engineParams}
+      player={players[s.idx]}
+      other={players[s.idx === 0 ? 1 : 0]}
+      onChange={(next) => onChange(s.idx, next)}
+    />
+  );
+
+  if (layout === "tabs") {
+    return (
+      <Tabs defaultValue="black" className="min-h-0 flex-1 gap-4">
+        <TabsList className="w-full shrink-0">
+          {SIDES.map((s) => (
+            <TabsTrigger key={s.idx} value={s.label.toLowerCase()}>
+              <StoneDot stone={s.stone} />
+              {s.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {SIDES.map((s) => (
+          <TabsContent
+            key={s.idx}
+            value={s.label.toLowerCase()}
+            className="min-h-0 overflow-y-auto"
+          >
+            {column(s)}
+          </TabsContent>
+        ))}
+      </Tabs>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4">
+    <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-6 overflow-y-auto">
       {SIDES.map((s) => (
         <Fragment key={s.idx}>
           {s.idx === 1 && (
             <Separator orientation="vertical" className="h-auto self-stretch" />
           )}
-          <PlayerColumn
-            side={s}
-            onPickExternal={onPickExternal}
-            presets={presets}
-            engineParams={engineParams}
-            player={players[s.idx]}
-            other={players[s.idx === 0 ? 1 : 0]}
-            onChange={(next) => onChange(s.idx, next)}
-          />
+          {column(s)}
         </Fragment>
       ))}
     </div>
+  );
+}
+
+function StoneDot({ stone, className }: { stone: string; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "size-3.5 shrink-0 rounded-full border border-neutral-500",
+        stone,
+        className,
+      )}
+    />
   );
 }
 
@@ -91,13 +135,9 @@ function PlayerColumn({
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        <span
-          className={cn(
-            "size-3.5 shrink-0 rounded-full border border-neutral-500",
-            side.stone,
-          )}
-        />
-        <h2 className="text-sm font-semibold">{side.label}</h2>
+        <StoneDot stone={side.stone} className="size-4" />
+        {/* Below the dialog's title (text-lg). */}
+        <h2 className="text-base font-semibold">{side.label}</h2>
         {custom && (
           <span className="text-xs text-muted-foreground">(Custom)</span>
         )}
@@ -231,59 +271,57 @@ function EngineSection({
           </TooltipContent>
         </Tooltip>
       </div>
-      <div className="flex min-w-0 items-center gap-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="shrink-0">
+      {/* External engines run only in the desktop app. */}
+      {onPickExternal && (
+        <div className="flex min-w-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
               <Button
                 size="sm"
-                className="w-24"
+                className="w-24 shrink-0"
                 variant={external ? "default" : "outline"}
-                disabled={!onPickExternal}
                 onClick={() => void pickExternal()}
               >
                 External
               </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            {!onPickExternal
-              ? "Only in the desktop app"
-              : external
+            </TooltipTrigger>
+            <TooltipContent>
+              {external
                 ? "Choose another piskvork engine"
                 : remembered
                   ? "Use the piskvork engine chosen before"
                   : "Choose a piskvork engine to run as a child process"}
-          </TooltipContent>
-        </Tooltip>
-        {external && player.externalCommand && (
-          <PathField path={player.externalCommand} />
-        )}
-      </div>
+            </TooltipContent>
+          </Tooltip>
+          {external && player.externalCommand && (
+            <PathField path={player.externalCommand} />
+          )}
+        </div>
+      )}
     </section>
   );
 }
 
-/** A read-only path, cut off at the right, shown in full while focused. */
+/** A read-only path that keeps its end in view: a long one is cut off at
+ * the start. Shown in full on hover or focus. */
 function PathField({ path }: { path: string }) {
-  const [focused, setFocused] = useState(false);
   return (
-    <Tooltip open={focused}>
+    <Tooltip>
       <TooltipTrigger asChild>
-        <Input
-          readOnly
-          value={path}
+        {/* Right-to-left so that overflow cuts the start; the path itself
+            stays left-to-right inside. */}
+        <div
+          dir="rtl"
+          tabIndex={0}
+          role="textbox"
+          aria-readonly
           aria-label="External engine path"
-          className="h-8 min-w-0 flex-1 truncate font-mono text-xs md:text-xs"
-          onFocus={(e) => {
-            // Keep the start of the path in view rather than the caret's end.
-            const input = e.currentTarget;
-            input.setSelectionRange(0, 0);
-            input.scrollLeft = 0;
-            setFocused(true);
-          }}
-          onBlur={() => setFocused(false)}
-        />
+          className="flex h-8 min-w-0 flex-1 items-center justify-end rounded-md border border-input px-3 font-mono text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30"
+        >
+          <span className="min-w-0 truncate">
+            <bdi dir="ltr">{path}</bdi>
+          </span>
+        </div>
       </TooltipTrigger>
       <TooltipContent className="max-w-96 font-mono break-all">
         {path}
@@ -346,12 +384,10 @@ interface ParamRow {
 /** The time control's numbers, as rows; their defaults are the preset last
  * picked. The external engine gets the whole turn and has no node cap. */
 function timeRows(
-  presets: PresetDto[],
+  base: PresetDto | null,
   player: PlayerSettings,
   update: SectionProps["update"],
 ): ParamRow[] {
-  const base =
-    presets.find((p) => p.name === player.timePreset) ?? presets[0] ?? null;
   const external = player.engine === "external";
   return [
     {
@@ -414,28 +450,35 @@ function ParamsSection({
     update({ params: next });
   };
 
-  const time = timeRows(presets, player, update);
+  // Like the time control, the parameters' defaults are the preset last
+  // picked: the engine's own defaults with the preset's changes.
+  const base =
+    presets.find((p) => p.name === player.timePreset) ?? presets[0] ?? null;
+  const time = timeRows(base, player, update);
   const rowGroups: [string, ParamRow[]][] = [["Time control", time]];
   if (player.engine === "alphabeta") {
     for (const [group, params] of groups) {
       rowGroups.push([
         group,
-        params.map((p) => ({
-          name: p.name,
-          summary: `${p.summary} (default ${p.defaultValue}, up to ${p.max})`,
-          value: player.params[p.name] ?? p.defaultValue,
-          defaultValue: p.defaultValue,
-          min: 0,
-          max: p.max,
-          set: (v) => setParam(p, v),
-        })),
+        params.map((p) => {
+          const defaultValue = base?.params[p.name] ?? p.defaultValue;
+          return {
+            name: p.name,
+            summary: `${p.summary} (default ${defaultValue}, up to ${p.max})`,
+            value: player.params[p.name] ?? p.defaultValue,
+            defaultValue,
+            min: 0,
+            max: p.max,
+            set: (v) => setParam(p, v),
+          };
+        }),
       ]);
     }
   }
   const alphabeta = player.engine === "alphabeta";
-  const changed =
-    time.filter((r) => !r.disabled && r.value !== r.defaultValue).length +
-    (alphabeta ? Object.keys(player.params).length : 0);
+  const changed = rowGroups
+    .flatMap(([, rows]) => rows)
+    .filter((r) => !r.disabled && r.value !== r.defaultValue).length;
   // Only what the rows show: the external engine keeps its hidden numbers.
   const resetAll = () =>
     update({
@@ -443,7 +486,7 @@ function ParamsSection({
       ...(alphabeta && {
         fraction: time[1].defaultValue / 100,
         maxNodes: time[2].defaultValue,
-        params: {},
+        params: { ...base?.params },
       }),
     });
 
