@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
 import {
   DEFAULT_MATE_FORM,
   MatePanel,
@@ -12,6 +13,7 @@ import { BoardView } from "@/components/board/BoardView";
 import { SessionPanel } from "@/components/session/SessionPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
 import {
@@ -95,6 +97,10 @@ function analyzesOnly(s: PlayerSettings): boolean {
   return timeMs === null && maxNodes === 0;
 }
 
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
 
@@ -137,6 +143,24 @@ export function App() {
 
   /** Wraps the board, whose SVG Screenshot renders. */
   const boardRef = useRef<HTMLDivElement>(null);
+  /** The board's horizontal center in the viewport: toasts are centered on it. */
+  const [boardCenterX, setBoardCenterX] = useState<number | null>(null);
+  useEffect(() => {
+    const board = boardRef.current;
+    if (!board) return;
+    const measure = () => {
+      const rect = board.getBoundingClientRect();
+      setBoardCenterX(rect.left + rect.width / 2);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(board);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
   const searchSeqRef = useRef(0);
   const inFlightMoveRef = useRef(false);
   const enginePlaysRef = useRef<[boolean, boolean]>([false, false]);
@@ -723,9 +747,13 @@ export function App() {
     !(enginePlays[sideIndex(game.turn)] && engineSides[sideIndex(game.turn)]);
 
   const handleCopyMoves = async () => {
-    const formatted = await client.formatMoves(game.moves);
-    await navigator.clipboard.writeText(formatted);
-    setStatus("copied");
+    try {
+      const formatted = await client.formatMoves(game.moves);
+      await navigator.clipboard.writeText(formatted);
+      toast.success("Copied the moves");
+    } catch (err) {
+      toast.error("Could not copy the moves", { description: errorText(err) });
+    }
   };
 
   const handleDownloadMoves = async () => {
@@ -744,13 +772,17 @@ export function App() {
       const png = await svgToPng(svg);
       if (client.saveImage) {
         const path = await client.saveImage(png, name);
-        if (path !== null) setStatus(`saved the board to ${path}`);
+        if (path !== null) {
+          toast.success("Saved the screenshot", { description: path });
+        }
       } else {
         downloadBlob(png, name);
-        setStatus("saved the board");
+        toast.success("Saved the screenshot", { description: name });
       }
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : String(err));
+      toast.error("Could not save the screenshot", {
+        description: errorText(err),
+      });
     }
   };
 
@@ -995,6 +1027,17 @@ export function App() {
           </section>
         </main>
       </div>
+      {/* Bottom as by default; on wider screens than Sonner's mobile layout,
+          centered on the board rather than the window. */}
+      <Toaster
+        position="bottom-center"
+        className="min-[601px]:left-(--board-center)!"
+        style={
+          boardCenterX === null
+            ? undefined
+            : ({ "--board-center": `${boardCenterX}px` } as React.CSSProperties)
+        }
+      />
     </TooltipProvider>
   );
 }
