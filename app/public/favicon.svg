@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="0" y="0" width="512" height="512" rx="112" />
+    </clipPath>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8C87E" />
+      <stop offset="50%" stop-color="#DCB35C" />
+      <stop offset="100%" stop-color="#CFA047" />
+    </linearGradient>
+    <radialGradient id="stone-black" cx="34%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#4C4C4C" />
+      <stop offset="48%" stop-color="#1C1C1C" />
+      <stop offset="100%" stop-color="#090909" />
+    </radialGradient>
+    <radialGradient id="stone-white" cx="34%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="65%" stop-color="#F4F2EC" />
+      <stop offset="100%" stop-color="#D5D1C7" />
+    </radialGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#2A1D08" flood-opacity="0.32" />
+    </filter>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    <rect width="512" height="512" fill="url(#bg)" />
+
+    <g stroke="#4A3714" stroke-opacity="0.14" stroke-width="3">
+      <line x1="42" y1="0" x2="42" y2="512" />
+      <line x1="124" y1="0" x2="124" y2="512" />
+      <line x1="206" y1="0" x2="206" y2="512" />
+      <line x1="288" y1="0" x2="288" y2="512" />
+      <line x1="370" y1="0" x2="370" y2="512" />
+      <line x1="452" y1="0" x2="452" y2="512" />
+      <line x1="0" y1="44" x2="512" y2="44" />
+      <line x1="0" y1="126" x2="512" y2="126" />
+      <line x1="0" y1="208" x2="512" y2="208" />
+      <line x1="0" y1="290" x2="512" y2="290" />
+      <line x1="0" y1="372" x2="512" y2="372" />
+      <line x1="0" y1="454" x2="512" y2="454" />
+    </g>
+
+    <g fill="none" stroke="#2C1F0E" stroke-width="50" stroke-linecap="round">
+      <circle cx="206" cy="208" r="84" />
+      <line x1="290" y1="124" x2="290" y2="386" />
+    </g>
+
+    <g filter="url(#shadow)">
+      <circle cx="206" cy="208" r="40" fill="url(#stone-white)" stroke="#3C3223" stroke-opacity="0.22" stroke-width="2" />
+    </g>
+
+    <g filter="url(#shadow)">
+      <circle cx="370" cy="372" r="40" fill="url(#stone-black)" />
+      <ellipse cx="358" cy="359" rx="10.5" ry="7.5" transform="rotate(-30 358 359)" fill="#FFFFFF" fill-opacity="0.15" />
+    </g>
+  </g>
+</svg>

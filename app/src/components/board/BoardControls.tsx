@@ -47,6 +47,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
@@ -61,6 +62,7 @@ import {
   type PresetDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
+import { BOARD_COLORS, type BoardColor } from "./BoardView";
 
 /** Play and Stop share a width so the gap between them sits at the center;
  * on narrow screens they drop their labels like the navigation buttons. */
@@ -92,6 +94,7 @@ export interface BoardControlsProps {
   canRedo: boolean;
   showNumbers: boolean;
   showForbiddens: boolean;
+  boardColor: BoardColor;
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
@@ -112,6 +115,7 @@ export interface BoardControlsProps {
   onLast: () => void;
   onToggleNumbers: () => void;
   onToggleForbiddens: () => void;
+  onSelectBoardColor: (color: BoardColor) => void;
   onSelectPreset: (preset: PresetDto) => void;
   /** "Custom": the players' settings are no single preset; opens Settings. */
   onSelectCustom: () => void;
@@ -155,6 +159,7 @@ export function BoardControls({
   canRedo,
   showNumbers,
   showForbiddens,
+  boardColor,
   presets,
   preset,
   overlay,
@@ -169,6 +174,7 @@ export function BoardControls({
   onLast,
   onToggleNumbers,
   onToggleForbiddens,
+  onSelectBoardColor,
   onSelectPreset,
   onSelectCustom,
   onStartAuto,
@@ -302,6 +308,27 @@ export function BoardControls({
                     <X />
                     Forbidden points
                   </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Board color</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={boardColor}
+                    onValueChange={(value) => onSelectBoardColor(value as BoardColor)}
+                  >
+                    {BOARD_COLORS.map((item) => (
+                      <DropdownMenuRadioItem key={item.id} value={item.id}>
+                        <span
+                          aria-hidden="true"
+                          className="size-4 shrink-0 rounded-full border border-foreground/20"
+                          style={{
+                            background: `linear-gradient(135deg, ${item.surface[0]}, ${item.surface[2]})`,
+                          }}
+                        />
+                        {item.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>

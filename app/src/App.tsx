@@ -9,7 +9,7 @@ import {
 import { PositionSummary } from "@/components/analysis/PositionSummary";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import { BoardControls } from "@/components/board/BoardControls";
-import { BoardView } from "@/components/board/BoardView";
+import { BoardView, type BoardColor } from "@/components/board/BoardView";
 import {
   PasteMovesDialog,
   PickGameDialog,
@@ -157,6 +157,7 @@ export function App() {
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
   const [showForbiddens, setShowForbiddens] = useState(true);
+  const [boardColor, setBoardColor] = useState<BoardColor>("kaya");
   const [status, setStatus] = useState("");
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
@@ -878,6 +879,7 @@ export function App() {
                   stones={game.stones}
                   lastMove={game.lastMove}
                   showNumbers={showNumbers}
+                  boardColor={boardColor}
                   forbiddens={showForbiddens ? game.forbiddens : []}
                   line={line}
                   lineFirst={lineFirst}
@@ -904,6 +906,7 @@ export function App() {
                 canRedo={game.canRedo}
                 showNumbers={showNumbers}
                 showForbiddens={showForbiddens}
+                boardColor={boardColor}
                 presets={presets}
                 preset={boardPresetOf(players, presets)}
                 overlay={overlay}
@@ -941,6 +944,7 @@ export function App() {
                 onLast={() => void navigateToPly(game.allMoves.length)}
                 onToggleNumbers={() => setShowNumbers((v) => !v)}
                 onToggleForbiddens={() => setShowForbiddens((v) => !v)}
+                onSelectBoardColor={setBoardColor}
                 onSelectPreset={(p) =>
                   // A colour set to Manual stays so.
                   setPlayers((prev) => [
