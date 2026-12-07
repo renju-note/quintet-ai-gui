@@ -19,7 +19,6 @@ import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -49,6 +48,7 @@ import {
   type RecordDto,
   resultWinRate,
   type SearchResultDto,
+  shownPresets,
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -572,7 +572,7 @@ export function App() {
     (async () => {
       try {
         const [loadedPresets, loadedParams, startup] = await Promise.all([
-          client.listPresets(),
+          client.listPresets().then(shownPresets),
           client.listEngineParams(),
           client.getStartupArgs(),
         ]);
@@ -1048,6 +1048,7 @@ export function App() {
       </div>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent
+          aria-describedby={undefined}
           // Focus the dialog itself: focusing its first button would pop up
           // the button's tooltip.
           onOpenAutoFocus={(e) => {
@@ -1060,11 +1061,8 @@ export function App() {
               : "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
           }
         >
-          <DialogHeader className="shrink-0">
+          <DialogHeader className="shrink-0 text-left">
             <DialogTitle>Settings</DialogTitle>
-            <DialogDescription>
-              Engine, time control and parameters per colour
-            </DialogDescription>
           </DialogHeader>
           <SettingsPanel
             layout={portrait ? "tabs" : "columns"}

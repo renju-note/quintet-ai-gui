@@ -224,6 +224,26 @@ export interface PlayerSettings {
   params: ParamOverrides;
 }
 
+/** The engine's presets the GUI offers, in this order, some under a label
+ * and summary of the GUI's own. */
+const SHOWN_PRESETS: { name: string; label?: string; summary?: string }[] = [
+  { name: "analyze" },
+  { name: "measure", label: "2s", summary: "2 seconds a move" },
+  { name: "5s" },
+  { name: "10s" },
+  { name: "30s" },
+];
+
+/** The presets to offer out of those the engine reports. */
+export function shownPresets(presets: PresetDto[]): PresetDto[] {
+  return SHOWN_PRESETS.flatMap(({ name, label, summary }) => {
+    const p = presets.find((q) => q.name === name);
+    return p
+      ? [{ ...p, label: label ?? p.label, summary: summary ?? p.summary }]
+      : [];
+  });
+}
+
 export function playerFromPreset(
   preset: PresetDto,
   externalCommand: string,
