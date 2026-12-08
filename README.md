@@ -16,6 +16,8 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 
 Download the app for your platform from the [Releases](https://github.com/renju-note/quintet-ai-gui/releases) (`vX.Y.Z`), or use the web build on GitHub Pages.
 
+The web build is a PWA: it can be installed and then starts offline. On iPhone and iPad, open it in Safari and choose Share → Add to Home Screen; when a new version has been downloaded, the app offers to reload into it.
+
 On macOS the app is ad-hoc signed but not notarized, so Gatekeeper stops it the first time: open System Settings → Privacy & Security and choose "Open Anyway" for quintet-ai. If macOS says the app is damaged (a build without a signature), remove the quarantine flag instead:
 
 ```sh

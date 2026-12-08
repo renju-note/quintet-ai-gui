@@ -26,6 +26,10 @@
 }
 
 :root {
+  /* The height the app has: the viewport less the areas that the notch and
+     the home indicator cover (iOS and iPadOS, with viewport-fit=cover; zero
+     elsewhere). */
+  --app-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -83,7 +87,17 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* No grey flash on tap, and no double-tap zoom (which delays taps) on
+       touch screens. */
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
   }
+}
+
+/* Keep the app clear of the notch and the home indicator. */
+.app-stage {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 
 /* Browser build, landscape: centre the app in the viewport. When the viewport
