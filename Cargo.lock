@@ -2567,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-app-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "quintet",
  "quintet-ai-protocol",
@@ -2577,11 +2577,11 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-gui"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "quintet-ai-protocol"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "quintet",
  "serde",
@@ -2590,7 +2590,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-tauri"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "quintet",
  "quintet-ai-app-core",
@@ -2604,7 +2604,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-wasm"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "js-sys",
  "quintet",
