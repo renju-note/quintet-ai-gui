@@ -85,6 +85,13 @@
   body {
     overscroll-behavior: none;
   }
+  /* Portrait: the app fits the viewport and scrolls inside, never the page. */
+  @media (orientation: portrait) {
+    html,
+    body {
+      overflow: hidden;
+    }
+  }
   body {
     @apply bg-background text-foreground;
     /* No grey flash on tap, and no double-tap zoom (which delays taps) on

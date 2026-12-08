@@ -187,7 +187,7 @@ export function App() {
     const observer = new ResizeObserver(measure);
     observer.observe(board);
     window.addEventListener("resize", measure);
-    // In portrait the page scrolls, moving the board.
+    // A scrolled container (or page) may move the board.
     window.addEventListener("scroll", measure, true);
     return () => {
       observer.disconnect();
@@ -864,13 +864,16 @@ export function App() {
     <TooltipProvider>
       <div className="app-stage">
         <div
-          className="app-frame mx-auto h-(--app-h) max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-(--app-h) portrait:flex-col portrait:overflow-visible"
+          className="app-frame mx-auto h-(--app-h) max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:max-h-none portrait:flex-col"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDropFile}
         >
           {/* Portrait (phones and tablets held upright): the two areas stack, the
-            board on top spanning the width and the tabs filling the rest. */}
-          <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:h-auto portrait:flex-1 portrait:flex-col">
+            board on top spanning the width and the tabs filling the rest. The
+            page itself never scrolls: the board and its controls stay put and
+            only the tab contents scroll. A page scrolled under the status bar
+            would also get the system's blur on iOS. */}
+          <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:min-h-0 portrait:flex-1 portrait:flex-col">
             {/* Left area: Board + Controls sharing exact width. Its border divides
               it from the tabs: vertical beside them, horizontal above them. */}
             <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
@@ -980,7 +983,7 @@ export function App() {
             </section>
 
             {/* Right area (640x720), below the board in portrait: Tabs */}
-            <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:min-h-[24rem] portrait:flex-1 portrait:px-2 portrait:pt-3">
+            <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:flex-1 portrait:px-2 portrait:pt-3">
               <Tabs
                 value={tab}
                 onValueChange={changeTab}
@@ -1003,12 +1006,14 @@ export function App() {
 
                 <TabsContent
                   value="engine"
-                  className="flex min-h-0 flex-col gap-4 overflow-hidden"
+                  // In portrait the space is short: the summary scrolls away
+                  // with the table instead of squeezing it.
+                  className="flex min-h-0 flex-col gap-4 overflow-hidden portrait:overflow-y-auto"
                 >
                   <div className="shrink-0">
                     <PositionSummary current={currentAnalysis} />
                   </div>
-                  <div className="min-h-0 flex-1">
+                  <div className="min-h-0 flex-1 portrait:flex-none">
                     <RootMovesTable
                       rootMoves={analyses.at(-1)?.rootMoves ?? []}
                       multipv={analyses.at(-1)?.multipv ?? false}
