@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.9](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.8...v0.1.9) - 2026-12-08
+
+### Other
+
+- Make the web build an installable PWA ([#28](https://github.com/renju-note/quintet-ai-gui/pull/28))
+- Center the web app on a grey backdrop when the viewport is larger ([#27](https://github.com/renju-note/quintet-ai-gui/pull/27))
+
 ## [0.1.8](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.7...v0.1.8) - 2026-12-07
 
 ### Other
