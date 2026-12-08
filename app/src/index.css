@@ -29,7 +29,11 @@
   /* The height the app has: the viewport less the areas that the notch and
      the home indicator cover (iOS and iPadOS, with viewport-fit=cover; zero
      elsewhere). */
-  --app-h: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --app-h: calc(
+    100dvh - env(safe-area-inset-top) - var(--top-gap) - env(safe-area-inset-bottom)
+  );
+  /* Extra space above the app, below the status bar. */
+  --top-gap: 0px;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -101,10 +105,23 @@
   }
 }
 
+/* iOS and iPadOS (the only browsers with -webkit-touch-callout), installed
+   on the Home Screen, upright: from iOS 26 the system blurs the top of the
+   page just below the status bar, whether the page scrolls or not. Keep the
+   board out of that band. */
+@supports (-webkit-touch-callout: none) {
+  @media (display-mode: standalone) and (orientation: portrait) {
+    :root {
+      --top-gap: 1.5rem;
+    }
+  }
+}
+
 /* Keep the app clear of the notch and the home indicator. */
 .app-stage {
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: calc(env(safe-area-inset-top) + var(--top-gap))
+    env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 
 /* Browser build, landscape: centre the app in the viewport. When the viewport
