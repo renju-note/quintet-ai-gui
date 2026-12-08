@@ -2,13 +2,50 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   // GitHub Pages serves the web build under /<repository>/ (VITE_BASE).
   base: process.env.VITE_BASE ?? "/",
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    // The browser build is a PWA: a manifest, and a service worker that
+    // precaches the whole build so the app installs and starts offline. The
+    // desktop build (Tauri sets TAURI_ENV_PLATFORM) needs neither.
+    VitePWA({
+      disable: !!process.env.TAURI_ENV_PLATFORM,
+      registerType: "prompt",
+      injectRegister: false,
+      manifest: {
+        id: "./",
+        name: "quintet-ai — Renju Analysis & Play",
+        short_name: "quintet-ai",
+        description:
+          "Play Renju against quintet-ai and analyse positions with search depth, evaluation, principal variations, and VCT/VCF mate solvers.",
+        display: "standalone",
+        background_color: "#ffffff",
+        theme_color: "#ffffff",
+        icons: [
+          { src: "pwa-192x192.png", sizes: "192x192", type: "image/png" },
+          { src: "pwa-512x512.png", sizes: "512x512", type: "image/png" },
+          {
+            src: "maskable-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "maskable",
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ["**/*.{js,css,html,wasm,svg,png,ico}"],
+        // The engine's WebAssembly module is a few MB.
+        maximumFileSizeToCacheInBytes: 16 * 1024 * 1024,
+      },
+    }),
+  ],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

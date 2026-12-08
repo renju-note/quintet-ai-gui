@@ -864,7 +864,7 @@ export function App() {
     <TooltipProvider>
       <div className="app-stage">
         <div
-          className="app-frame mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-dvh portrait:flex-col portrait:overflow-visible"
+          className="app-frame mx-auto h-(--app-h) max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-(--app-h) portrait:flex-col portrait:overflow-visible"
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDropFile}
         >
@@ -874,7 +874,7 @@ export function App() {
             {/* Left area: Board + Controls sharing exact width. Its border divides
               it from the tabs: vertical beside them, horizontal above them. */}
             <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
-              <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
+              <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
                 <div ref={boardRef}>
                   <BoardView
                     stones={game.stones}
@@ -1063,10 +1063,10 @@ export function App() {
           }}
           className={
             portrait
-              ? "flex max-h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-lg"
+              ? "flex max-h-[calc(var(--app-h)-2rem)] flex-col outline-none sm:max-w-lg"
               : // As tall as the screen allows, whatever it shows, so that its
                 // size stays put when its contents change.
-                "flex h-[calc(100dvh-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
+                "flex h-[calc(var(--app-h)-2rem)] flex-col outline-none sm:max-w-[min(64rem,calc(100%-4rem))]"
           }
         >
           <DialogHeader className="shrink-0 text-left">
