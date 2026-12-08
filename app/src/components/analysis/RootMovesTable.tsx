@@ -102,7 +102,7 @@ export function RootMovesTable({
   return (
     <>
       <Table
-        containerClassName="h-full overflow-y-auto"
+        containerClassName="h-full overflow-y-auto portrait:h-auto portrait:overflow-visible"
         className="table-fixed"
       >
         <TableHeader className="sticky top-0 z-10 bg-background">
