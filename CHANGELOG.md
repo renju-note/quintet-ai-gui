@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.11...v0.1.12) - 2026-12-08
+
+### Other
+
+- Leave space below the status bar in the installed iOS app ([#35](https://github.com/renju-note/quintet-ai-gui/pull/35))
+
 ## [0.1.11](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.10...v0.1.11) - 2026-12-08
 
 ### Other
