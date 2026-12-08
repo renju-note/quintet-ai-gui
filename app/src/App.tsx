@@ -862,193 +862,195 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <div
-        className="mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-dvh portrait:flex-col portrait:overflow-visible"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={handleDropFile}
-      >
-        {/* Portrait (phones and tablets held upright): the two areas stack, the
+      <div className="app-stage">
+        <div
+          className="app-frame mx-auto h-dvh max-h-[720px] w-full max-w-[1280px] overflow-hidden portrait:flex portrait:h-auto portrait:max-h-none portrait:min-h-dvh portrait:flex-col portrait:overflow-visible"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={handleDropFile}
+        >
+          {/* Portrait (phones and tablets held upright): the two areas stack, the
             board on top spanning the width and the tabs filling the rest. */}
-        <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:h-auto portrait:flex-1 portrait:flex-col">
-          {/* Left area: Board + Controls sharing exact width. Its border divides
+          <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:h-auto portrait:flex-1 portrait:flex-col">
+            {/* Left area: Board + Controls sharing exact width. Its border divides
               it from the tabs: vertical beside them, horizontal above them. */}
-          <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
-            <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
-              <div ref={boardRef}>
-                <BoardView
-                  stones={game.stones}
-                  lastMove={game.lastMove}
-                  showNumbers={showNumbers}
-                  boardColor={boardColor}
-                  forbiddens={showForbiddens ? game.forbiddens : []}
-                  line={line}
-                  lineFirst={lineFirst}
-                  lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
-                  highlightFirst={
-                    shownOverlay === "pv" || shownMateRun !== undefined
-                  }
-                  finish={mateFinish}
-                  marks={marks}
-                  hoverStone={humanToMove ? game.turn : null}
-                  focus={
-                    candidateFocus && {
-                      point: candidateFocus,
-                      player: game.turn,
+            <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
+              <div className="flex w-[min(600px,100%,calc(100dvh-7.5rem))] flex-col gap-2 portrait:w-full">
+                <div ref={boardRef}>
+                  <BoardView
+                    stones={game.stones}
+                    lastMove={game.lastMove}
+                    showNumbers={showNumbers}
+                    boardColor={boardColor}
+                    forbiddens={showForbiddens ? game.forbiddens : []}
+                    line={line}
+                    lineFirst={lineFirst}
+                    lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
+                    highlightFirst={
+                      shownOverlay === "pv" || shownMateRun !== undefined
                     }
-                  }
-                  onPlay={(pt) => void applyPlayMove(pt)}
-                  onHoverPoint={setBoardHover}
-                />
-              </div>
-
-              <BoardControls
-                canUndo={game.canUndo}
-                canRedo={game.canRedo}
-                showNumbers={showNumbers}
-                showForbiddens={showForbiddens}
-                boardColor={boardColor}
-                presets={presets}
-                preset={boardPresetOf(players, presets)}
-                overlay={overlay}
-                mate={
-                  tab === "mate"
-                    ? {
-                        canSolve: solveBlocked === null,
-                        solving: thinking?.kind === "mate",
-                        solveBlocked,
-                        onSolve: () => {
-                          if (typeof mateQuery !== "string") {
-                            void startMate(mateQuery);
-                          }
-                        },
-                        onStop: () => void stopSearch(),
+                    finish={mateFinish}
+                    marks={marks}
+                    hoverStone={humanToMove ? game.turn : null}
+                    focus={
+                      candidateFocus && {
+                        point: candidateFocus,
+                        player: game.turn,
                       }
-                    : null
-                }
-                autoPlaying={autoPlaying}
-                engineSides={engineSides}
-                canPlayNow={playNowMove !== null}
-                onReset={() => {
-                  stopAutoPlay();
-                  void stopSearch();
-                  gameRef.current = EMPTY_GAME;
-                  setGame(EMPTY_GAME);
-                  setAnalyses([]);
-                  setMateRun(null);
-                  setMatePinned(false);
-                  setStatus("");
-                }}
-                onFirst={() => void navigateToPly(0)}
-                onUndo={() => void navigateToPly(game.ply - 1)}
-                onRedo={() => void navigateToPly(game.ply + 1)}
-                onLast={() => void navigateToPly(game.allMoves.length)}
-                onToggleNumbers={() => setShowNumbers((v) => !v)}
-                onToggleForbiddens={() => setShowForbiddens((v) => !v)}
-                onSelectBoardColor={setBoardColor}
-                onSelectPreset={(p) =>
-                  // A colour set to Manual stays so.
-                  setPlayers((prev) => [
-                    {
-                      ...playerFromPreset(p, prev[0].externalCommand),
-                      manual: prev[0].manual,
-                    },
-                    {
-                      ...playerFromPreset(p, prev[1].externalCommand),
-                      manual: prev[1].manual,
-                    },
-                  ])
-                }
-                // After the menu has closed and given focus back to its
-                // button, so that the dialog keeps the focus.
-                onSelectCustom={() =>
-                  window.setTimeout(() => setSettingsOpen(true))
-                }
-                onStartAuto={() => setEnginePlays([true, true])}
-                onStopAuto={stopAutoPlay}
-                onPlayNow={() => {
-                  if (playNowMove) void applyPlayMove(playNowMove);
-                }}
-                onSelectOverlay={setOverlay}
-                onCopyMoves={() => void handleCopyMoves()}
-                onScreenshot={() => void handleScreenshot()}
-                onOpenFile={() => void handleOpenFile()}
-                onSaveFile={() => void handleSaveFile()}
-                onPasteMoves={() => setPasteOpen(true)}
-              />
-            </div>
-          </section>
-
-          {/* Right area (640x720), below the board in portrait: Tabs */}
-          <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:min-h-[24rem] portrait:flex-1 portrait:px-2 portrait:pt-3">
-            <Tabs
-              value={tab}
-              onValueChange={changeTab}
-              className="min-h-0 flex-1"
-            >
-              <TabsList
-                variant="line"
-                className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
-              >
-                <TabsTrigger value="engine" className="w-20 flex-none">
-                  Engine
-                </TabsTrigger>
-                <TabsTrigger value="mate" className="w-20 flex-none">
-                  Mate
-                </TabsTrigger>
-                <TabsTrigger value="session" className="w-20 flex-none">
-                  Session
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent
-                value="engine"
-                className="flex min-h-0 flex-col gap-4 overflow-hidden"
-              >
-                <div className="shrink-0">
-                  <PositionSummary current={currentAnalysis} />
-                </div>
-                <div className="min-h-0 flex-1">
-                  <RootMovesTable
-                    rootMoves={analyses.at(-1)?.rootMoves ?? []}
-                    multipv={analyses.at(-1)?.multipv ?? false}
-                    onHoverMove={setCandidateFocus}
-                    boardFocus={boardHover}
+                    }
+                    onPlay={(pt) => void applyPlayMove(pt)}
+                    onHoverPoint={setBoardHover}
                   />
                 </div>
-              </TabsContent>
 
-              <TabsContent value="mate" className="min-h-0 overflow-y-auto">
-                <MatePanel
-                  form={mateForm}
-                  turn={game.turn}
-                  runningSec={
-                    thinking?.kind === "mate" ? thinkingElapsedSec : null
+                <BoardControls
+                  canUndo={game.canUndo}
+                  canRedo={game.canRedo}
+                  showNumbers={showNumbers}
+                  showForbiddens={showForbiddens}
+                  boardColor={boardColor}
+                  presets={presets}
+                  preset={boardPresetOf(players, presets)}
+                  overlay={overlay}
+                  mate={
+                    tab === "mate"
+                      ? {
+                          canSolve: solveBlocked === null,
+                          solving: thinking?.kind === "mate",
+                          solveBlocked,
+                          onSolve: () => {
+                            if (typeof mateQuery !== "string") {
+                              void startMate(mateQuery);
+                            }
+                          },
+                          onStop: () => void stopSearch(),
+                        }
+                      : null
                   }
-                  run={mateRun}
-                  pinned={matePinned}
-                  onHoverRun={setMateHovered}
-                  onTogglePin={() => setMatePinned((p) => !p)}
-                  currentKey={currentKey}
-                  onChangeForm={setMateForm}
+                  autoPlaying={autoPlaying}
+                  engineSides={engineSides}
+                  canPlayNow={playNowMove !== null}
+                  onReset={() => {
+                    stopAutoPlay();
+                    void stopSearch();
+                    gameRef.current = EMPTY_GAME;
+                    setGame(EMPTY_GAME);
+                    setAnalyses([]);
+                    setMateRun(null);
+                    setMatePinned(false);
+                    setStatus("");
+                  }}
+                  onFirst={() => void navigateToPly(0)}
+                  onUndo={() => void navigateToPly(game.ply - 1)}
+                  onRedo={() => void navigateToPly(game.ply + 1)}
+                  onLast={() => void navigateToPly(game.allMoves.length)}
+                  onToggleNumbers={() => setShowNumbers((v) => !v)}
+                  onToggleForbiddens={() => setShowForbiddens((v) => !v)}
+                  onSelectBoardColor={setBoardColor}
+                  onSelectPreset={(p) =>
+                    // A colour set to Manual stays so.
+                    setPlayers((prev) => [
+                      {
+                        ...playerFromPreset(p, prev[0].externalCommand),
+                        manual: prev[0].manual,
+                      },
+                      {
+                        ...playerFromPreset(p, prev[1].externalCommand),
+                        manual: prev[1].manual,
+                      },
+                    ])
+                  }
+                  // After the menu has closed and given focus back to its
+                  // button, so that the dialog keeps the focus.
+                  onSelectCustom={() =>
+                    window.setTimeout(() => setSettingsOpen(true))
+                  }
+                  onStartAuto={() => setEnginePlays([true, true])}
+                  onStopAuto={stopAutoPlay}
+                  onPlayNow={() => {
+                    if (playNowMove) void applyPlayMove(playNowMove);
+                  }}
+                  onSelectOverlay={setOverlay}
+                  onCopyMoves={() => void handleCopyMoves()}
+                  onScreenshot={() => void handleScreenshot()}
+                  onOpenFile={() => void handleOpenFile()}
+                  onSaveFile={() => void handleSaveFile()}
+                  onPasteMoves={() => setPasteOpen(true)}
                 />
-              </TabsContent>
+              </div>
+            </section>
 
-              <TabsContent value="session" className="min-h-0 overflow-y-auto">
-                <SessionPanel
-                  allMoves={game.allMoves}
-                  ply={game.ply}
-                  evalHistory={evalHistory}
-                  onSelectPly={(p) => void navigateToPly(p)}
-                />
-              </TabsContent>
+            {/* Right area (640x720), below the board in portrait: Tabs */}
+            <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:min-h-[24rem] portrait:flex-1 portrait:px-2 portrait:pt-3">
+              <Tabs
+                value={tab}
+                onValueChange={changeTab}
+                className="min-h-0 flex-1"
+              >
+                <TabsList
+                  variant="line"
+                  className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+                >
+                  <TabsTrigger value="engine" className="w-20 flex-none">
+                    Engine
+                  </TabsTrigger>
+                  <TabsTrigger value="mate" className="w-20 flex-none">
+                    Mate
+                  </TabsTrigger>
+                  <TabsTrigger value="session" className="w-20 flex-none">
+                    Session
+                  </TabsTrigger>
+                </TabsList>
 
-            </Tabs>
+                <TabsContent
+                  value="engine"
+                  className="flex min-h-0 flex-col gap-4 overflow-hidden"
+                >
+                  <div className="shrink-0">
+                    <PositionSummary current={currentAnalysis} />
+                  </div>
+                  <div className="min-h-0 flex-1">
+                    <RootMovesTable
+                      rootMoves={analyses.at(-1)?.rootMoves ?? []}
+                      multipv={analyses.at(-1)?.multipv ?? false}
+                      onHoverMove={setCandidateFocus}
+                      boardFocus={boardHover}
+                    />
+                  </div>
+                </TabsContent>
 
-            {status && (
-              <p className="text-sm text-muted-foreground">{status}</p>
-            )}
-          </section>
-        </main>
+                <TabsContent value="mate" className="min-h-0 overflow-y-auto">
+                  <MatePanel
+                    form={mateForm}
+                    turn={game.turn}
+                    runningSec={
+                      thinking?.kind === "mate" ? thinkingElapsedSec : null
+                    }
+                    run={mateRun}
+                    pinned={matePinned}
+                    onHoverRun={setMateHovered}
+                    onTogglePin={() => setMatePinned((p) => !p)}
+                    currentKey={currentKey}
+                    onChangeForm={setMateForm}
+                  />
+                </TabsContent>
+
+                <TabsContent value="session" className="min-h-0 overflow-y-auto">
+                  <SessionPanel
+                    allMoves={game.allMoves}
+                    ply={game.ply}
+                    evalHistory={evalHistory}
+                    onSelectPly={(p) => void navigateToPly(p)}
+                  />
+                </TabsContent>
+
+              </Tabs>
+
+              {status && (
+                <p className="text-sm text-muted-foreground">{status}</p>
+              )}
+            </section>
+          </main>
+        </div>
       </div>
       <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
         <DialogContent

@@ -45,6 +45,7 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
+  --backdrop: oklch(0.94 0 0);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -67,6 +68,7 @@
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
+    --backdrop: oklch(0.1 0 0);
   }
 }
 
@@ -81,5 +83,26 @@
   }
   body {
     @apply bg-background text-foreground;
+  }
+}
+
+/* Browser build, landscape: centre the app in the viewport. When the viewport
+   is larger than the app (1280x720), the space around it is a light grey
+   backdrop and the app sits on it as a slightly rounded card. */
+@media (orientation: landscape) {
+  html.web .app-stage {
+    display: flex;
+    min-height: 100dvh;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media (orientation: landscape) and ((min-width: 1281px) or (min-height: 721px)) {
+  html.web body {
+    background-color: var(--backdrop);
+  }
+  html.web .app-frame {
+    background-color: var(--background);
+    border-radius: 0.5rem;
   }
 }
