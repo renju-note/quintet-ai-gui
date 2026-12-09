@@ -12,8 +12,11 @@ import {
   pointToNotation,
   SOLVE_MODES,
   solveModeLabel,
+  type MateEndDto,
+  type MateLine,
   type MateQueryDto,
   type MateRun,
+  type PointDto,
   type PlayerDto,
   type SolveModeDto,
 } from "@/engine/types";
@@ -87,11 +90,10 @@ export interface MatePanelProps {
   runningSec: number | null;
   /** The latest call, shown as one card. */
   run: MateRun | null;
+  /** In Mate mode: the current mate line, shown in the card's place, and the
+   * moves the board has gone past its base. */
+  line: { line: MateLine; step: number } | null;
   currentKey: string;
-  /** Its mate is on the board while the card is hovered, or pinned by a click. */
-  pinned: boolean;
-  onHoverRun: (hovered: boolean) => void;
-  onTogglePin: () => void;
   onChangeForm: (form: MateForm) => void;
 }
 
@@ -103,10 +105,8 @@ export function MatePanel({
   turn,
   runningSec,
   run,
+  line,
   currentKey,
-  pinned,
-  onHoverRun,
-  onTogglePin,
   onChangeForm,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
@@ -204,21 +204,26 @@ export function MatePanel({
         )}
       </div>
 
-      {run === null && runningSec === null && (
+      {line === null && run === null && runningSec === null && (
         <p className="text-sm text-muted-foreground">
           Solve below the board asks quintet&apos;s mate solver directly on the
-          position on the board.
+          position on the board. A mate found starts Mate mode: the arrows and
+          Play walk its moves, and a move off it on the board is solved
+          again.
         </p>
       )}
 
-      {run !== null && (
+      {line !== null ? (
         <RunCard
-          run={run}
-          stale={run.movesKey !== currentKey}
-          pinned={pinned}
-          onHover={onHoverRun}
-          onTogglePin={onTogglePin}
+          run={line.line.run}
+          stale={false}
+          mate={{ path: line.line.path, end: line.line.end }}
+          step={line.step}
         />
+      ) : (
+        run !== null && (
+          <RunCard run={run} stale={run.movesKey !== currentKey} />
+        )
       )}
     </div>
   );
@@ -227,26 +232,25 @@ export function MatePanel({
 function RunCard({
   run,
   stale,
-  pinned,
-  onHover,
-  onTogglePin,
+  mate,
+  step,
 }: {
   run: MateRun;
   stale: boolean;
-  pinned: boolean;
-  onHover: (hovered: boolean) => void;
-  onTogglePin: () => void;
+  /** The current mate line in the answer's place, in Mate mode. */
+  mate?: { path: PointDto[]; end: MateEndDto };
+  /** In Mate mode, the moves the board has gone past the base. */
+  step?: number;
 }) {
   const { query, answer } = run;
-  const status =
-    answer.status === "found"
-      ? `found, ${answer.path.length} ${answer.path.length === 1 ? "move" : "moves"}`
-      : answer.status === "none"
-        ? "no mate"
-        : "unknown (budget ran out)";
+  const found =
+    mate ?? (answer.status === "found" ? { path: answer.path, end: answer.end } : null);
+  const status = found
+    ? `found, ${found.path.length} ${found.path.length === 1 ? "move" : "moves"}`
+    : answer.status === "none"
+      ? "no mate"
+      : "unknown (budget ran out)";
   const firstPly = run.ply + (query.attacker === run.turn ? 1 : 2);
-  /** Its mate can go on the board: found, on the position shown. */
-  const showable = answer.status === "found" && !stale;
   const nps =
     run.elapsedMs > 0 ? Math.round((run.nodes * 1000) / run.elapsedMs) : 0;
   return (
@@ -254,12 +258,8 @@ function RunCard({
       className={cn(
         "shadow-none",
         stale && "opacity-60",
-        showable && "cursor-pointer hover:bg-muted/40",
-        showable && pinned && "border-primary bg-muted/40",
+        step !== undefined && "border-purple-500/40",
       )}
-      onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
-      onClick={showable ? onTogglePin : undefined}
     >
       <CardHeader>
         <CardTitle className="flex items-baseline gap-2">
@@ -269,7 +269,7 @@ function RunCard({
           <span
             className={cn(
               "text-sm font-normal",
-              answer.status === "found"
+              found
                 ? "text-emerald-600 dark:text-emerald-400"
                 : "text-muted-foreground",
             )}
@@ -281,26 +281,35 @@ function RunCard({
               earlier position (move {run.ply})
             </span>
           ) : (
-            showable && (
+            step !== undefined &&
+            found && (
               <span className="ml-auto text-xs font-normal text-muted-foreground">
-                {pinned ? "pinned on the board" : "hover to show, click to pin"}
+                Mate mode, {Math.min(step, found.path.length)} of{" "}
+                {found.path.length} played
               </span>
             )
           )}
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-1 text-sm">
-        {answer.status === "found" && (
+        {found && (
           <>
             <p className="font-mono leading-relaxed break-words">
-              {answer.path.map((p, i) => (
-                <span key={i} className="mr-2 inline-block">
+              {found.path.map((p, i) => (
+                <span
+                  key={i}
+                  className={cn(
+                    "mr-2 inline-block",
+                    step !== undefined && i < step && "opacity-50",
+                    step === i && "font-semibold",
+                  )}
+                >
                   <span className="text-muted-foreground">{firstPly + i}.</span>
                   {pointToNotation(p)}
                 </span>
               ))}
             </p>
-            <Kv label="ends" value={formatMateEnd(answer.end)} />
+            <Kv label="ends" value={formatMateEnd(found.end)} />
           </>
         )}
         <Kv label="limits" value={describeLimits(query)} />

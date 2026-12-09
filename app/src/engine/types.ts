@@ -142,6 +142,8 @@ export interface MateQueryDto {
   timeMs: number | null;
   /** The mate proven at the smallest limit, at the cost of further searches. */
   shortest: boolean;
+  /** Only the mates that start with this attacker's move; none for any. */
+  first?: PointDto | null;
 }
 
 /** A finished quintet call, kept with the position it was asked on. */
@@ -153,6 +155,18 @@ export interface MateRun {
   answer: MateAnswerDto;
   nodes: number;
   elapsedMs: number;
+}
+
+/** The current mate line of Mate mode: a mate found with the attacker to
+ * move, from the position it was asked on (its base), with the defender's
+ * moves off the original answer solved again since. */
+export interface MateLine {
+  /** The call that found the mate on the base. */
+  run: MateRun;
+  baseMoves: PointDto[];
+  /** The attacker's move first. */
+  path: PointDto[];
+  end: MateEndDto;
 }
 
 export interface PresetDto {
@@ -752,7 +766,7 @@ export interface OverlayContent {
 }
 
 /** What the board shows: `overlay`, or in its place the mate of `mateRun`
- * (hovered or pinned in the Mate tab) when one is given and found.
+ * (found on the board's position, in the Mate tab) when one is given.
  * `fourBlock` is the position's move that blocks the opponent's four. */
 export function computeOverlayContent(
   overlay: BoardOverlay,

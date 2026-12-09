@@ -7,10 +7,13 @@
 //! for these limits, on a fresh solver.
 
 use quintet::board::Board;
-use quintet::mate::{NodeBudget, PathOptions, SolveLimits, SolveMode, solve_path_with_budget};
+use quintet::mate::{
+    NodeBudget, PathOptions, SolveLimits, SolveMode, solve_attack_with_budget,
+    solve_path_with_budget,
+};
 use serde::{Deserialize, Serialize};
 
-use crate::protocol::{MateAnswerDto, PlayerDto};
+use crate::protocol::{MateAnswerDto, PlayerDto, PointDto};
 
 /// quintet's [`SolveMode`]s that answer a question (the reserved IDDFS
 /// codes are left out).
@@ -56,6 +59,10 @@ pub struct MateQueryDto {
     /// Report the mate proven at the smallest limit (quintet's
     /// [`PathOptions::shortest`]), at the cost of further searches.
     pub shortest: bool,
+    /// Only the mates that start with this attacker's move (quintet's
+    /// `solve_attack`); `None` for any. The path then starts with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first: Option<PointDto>,
 }
 
 impl MateQueryDto {
@@ -78,14 +85,27 @@ pub fn solve(board: &Board, query: &MateQueryDto, stop: &dyn Fn() -> bool) -> (M
         None => NodeBudget::unlimited(),
     };
     let mut budget = budget.with_stop(stop);
-    let outcome = solve_path_with_budget(
-        query.mode.to_mode(),
-        board,
-        query.attacker.to_player(),
-        query.limits(),
-        query.path_options(),
-        &mut budget,
-    );
+    let mode = query.mode.to_mode();
+    let attacker = query.attacker.to_player();
+    let outcome = match query.first {
+        Some(first) => solve_attack_with_budget(
+            mode,
+            board,
+            attacker,
+            first.to_point(),
+            query.limits(),
+            query.path_options(),
+            &mut budget,
+        ),
+        None => solve_path_with_budget(
+            mode,
+            board,
+            attacker,
+            query.limits(),
+            query.path_options(),
+            &mut budget,
+        ),
+    };
     (MateAnswerDto::from(&outcome), budget.nodes())
 }
 
@@ -142,6 +162,22 @@ mod tests {
             max_nodes: None,
             time_ms: None,
             shortest: false,
+            first: None,
         }
+    }
+
+    #[test]
+    fn solves_from_a_given_first_move() {
+        // Black's three G8-I8: F8 and J8 make open fours, H10 nothing.
+        let board: Board = "G8,A1,H8,A2,I8,O15".parse().unwrap();
+        let mut q = query(SolveModeDto::VctDfpns, PlayerDto::Black, 3);
+        let at = |s: &str| PointDto::from(s.parse::<quintet::board::Point>().unwrap());
+        q.first = Some(at("J8"));
+        let MateAnswerDto::Found { path, .. } = solve(&board, &q, &|| false).0 else {
+            panic!("expected a mate from J8");
+        };
+        assert_eq!(path, vec![at("J8")]);
+        q.first = Some(at("H10"));
+        assert_eq!(solve(&board, &q, &|| false).0, MateAnswerDto::None);
     }
 }
