@@ -142,28 +142,35 @@ export function MatePanel({
           }
         : null;
 
+  const left = (
+    <div className="flex flex-col gap-4">
+      {card}
+      {runningSec !== null && (
+        <p className="text-sm text-muted-foreground">
+          solving… {runningSec.toFixed(1)} s
+        </p>
+      )}
+      {typeof query === "string" && (
+        <p className="text-sm text-destructive">{query}</p>
+      )}
+      {line === null && run === null && runningSec === null && (
+        <p className="text-sm text-muted-foreground">
+          Solve below the board asks quintet&apos;s mate solver directly for
+          the side to move. A mate found starts Mate mode: the arrows and
+          Play walk its moves, and a move off it on the board is solved
+          again.
+        </p>
+      )}
+    </div>
+  );
+
+  // Before any answer, the left column alone: no moves to put beside it.
+  if (line === null && run === null) return <div className="pt-1">{left}</div>;
+
   return (
-    // pt-1 keeps the inputs' focus rings clear of the tab's scroll edge.
+    // pt-1 keeps the card clear of the tab's scroll edge.
     <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 pt-1 max-sm:gap-3">
-      <div className="flex flex-col gap-4">
-        {card}
-        {runningSec !== null && (
-          <p className="text-sm text-muted-foreground">
-            solving… {runningSec.toFixed(1)} s
-          </p>
-        )}
-        {typeof query === "string" && (
-          <p className="text-sm text-destructive">{query}</p>
-        )}
-        {line === null && run === null && runningSec === null && (
-          <p className="text-sm text-muted-foreground">
-            Solve below the board asks quintet&apos;s mate solver directly for
-            the side to move. A mate found starts Mate mode: the arrows and
-            Play walk its moves, and a move off it on the board is solved
-            again.
-          </p>
-        )}
-      </div>
+      {left}
 
       <Separator orientation="vertical" />
 
