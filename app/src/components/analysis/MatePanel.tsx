@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   Tooltip,
@@ -117,7 +118,7 @@ export function MatePanel({
         run={line.line.run}
         stale={false}
         mate={{ path: line.line.path, end: line.line.end }}
-        step={line.step}
+        inMateMode
       />
     ) : (
       run !== null && <RunCard run={run} stale={run.movesKey !== currentKey} />
@@ -143,7 +144,7 @@ export function MatePanel({
 
   return (
     // pt-1 keeps the inputs' focus rings clear of the tab's scroll edge.
-    <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 pt-1">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 pt-1 max-sm:gap-3">
       <div className="flex flex-col gap-4">
         {card}
         {runningSec !== null && (
@@ -163,6 +164,8 @@ export function MatePanel({
           </p>
         )}
       </div>
+
+      <Separator orientation="vertical" />
 
       <div className="min-w-0">
         {moves !== null && <MateMovesTable {...moves} />}
@@ -413,14 +416,13 @@ function RunCard({
   run,
   stale,
   mate,
-  step,
+  inMateMode,
 }: {
   run: MateRun;
   stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
   mate?: { path: PointDto[]; end: MateEndDto };
-  /** In Mate mode, the moves the board has gone past the base. */
-  step?: number;
+  inMateMode?: boolean;
 }) {
   const { query, answer } = run;
   const found =
@@ -436,72 +438,75 @@ function RunCard({
   return (
     <Card
       className={cn(
-        "shadow-none",
+        "gap-3 py-4 shadow-none",
         stale && "opacity-60",
-        step !== undefined && "border-purple-500/40",
+        inMateMode && "border-purple-500/40",
       )}
     >
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-baseline gap-x-2">
-          <span>
-            {solveModeLabel(query.mode)} for {query.attacker}
-          </span>
-          <span
-            className={cn(
-              "text-sm font-normal",
-              found
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-muted-foreground",
-            )}
-          >
-            {status}
-          </span>
-          {stale ? (
-            <span className="ml-auto text-xs font-normal text-muted-foreground">
-              earlier position (move {run.ply})
-            </span>
-          ) : (
-            step !== undefined &&
-            found && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">
-                {Math.min(step, found.path.length)} of {found.path.length}{" "}
-                played
-              </span>
-            )
-          )}
+      {/* Each part on a line of its own, so that a narrow column does not
+          break them. */}
+      <CardHeader className="gap-0.5 px-4 max-sm:px-3">
+        <CardTitle>
+          {solveModeLabel(query.mode)} for {query.attacker}
         </CardTitle>
+        <span
+          className={cn(
+            "text-sm",
+            found
+              ? "text-emerald-600 dark:text-emerald-400"
+              : "text-muted-foreground",
+          )}
+        >
+          {status}
+        </span>
+        {stale && (
+          <span className="text-xs text-muted-foreground">
+            earlier position (move {run.ply})
+          </span>
+        )}
       </CardHeader>
-      <CardContent className="flex flex-col gap-1 text-sm">
-        {found && <Kv label="ends" value={formatMateEnd(found.end)} />}
-        <Kv label="limits" value={describeLimits(query)} />
-        <Kv
-          label="cost"
-          value={`${run.nodes.toLocaleString()} nodes in ${(run.elapsedMs / 1000).toFixed(2)} s (${nps.toLocaleString()} node/s)`}
+      <CardContent className="grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-x-4 gap-y-2 px-4 max-sm:gap-x-3 max-sm:px-3">
+        {found && <Stat wide label="ends" value={formatMateEnd(found.end)} />}
+        <Stat
+          label="limit"
+          value={`${query.limit}${query.shortest ? ", shortest" : ""}`}
         />
+        {query.mode !== "vcf" && (
+          <Stat label="threat" value={String(query.threatLimit)} />
+        )}
+        <Stat
+          label="time limit"
+          value={query.timeMs === null ? "none" : `${query.timeMs / 1000} s`}
+        />
+        <Stat
+          label="node limit"
+          value={
+            query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()
+          }
+        />
+        <Stat label="nodes" value={run.nodes.toLocaleString()} />
+        <Stat label="time" value={`${(run.elapsedMs / 1000).toFixed(2)} s`} />
+        <Stat label="node/s" value={nps.toLocaleString()} />
       </CardContent>
     </Card>
   );
 }
 
-function describeLimits(q: MateQueryDto): string {
-  const parts: string[] = [];
-  parts.push(`limit ${q.limit}`);
-  if (q.mode !== "vcf") parts.push(`threat ${q.threatLimit}`);
-  parts.push(
-    q.maxNodes === null
-      ? "no node limit"
-      : `${q.maxNodes.toLocaleString()} nodes`,
-  );
-  parts.push(q.timeMs === null ? "no time limit" : `${q.timeMs / 1000} s`);
-  if (q.shortest) parts.push("shortest");
-  return parts.join(", ");
-}
-
-function Kv({ label, value }: { label: string; value: string }) {
+/** One figure of the card: its name above its value. */
+function Stat({
+  label,
+  value,
+  wide,
+}: {
+  label: string;
+  value: string;
+  /** Takes a whole row. */
+  wide?: boolean;
+}) {
   return (
-    <div className="flex items-baseline gap-2">
-      <span className="w-12 shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 font-mono">{value}</span>
+    <div className={cn("flex min-w-0 flex-col", wide && "col-span-full")}>
+      <span className="text-xs text-muted-foreground">{label}</span>
+      <span className="font-mono text-sm break-words max-sm:text-xs">{value}</span>
     </div>
   );
 }
