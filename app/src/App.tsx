@@ -170,9 +170,12 @@ export function App() {
   /** Mate mode: the board and the arrows walk the mate line from its base. */
   const [mateMode, setMateModeState] = useState(false);
   const mateModeRef = useRef(false);
-  /** The moves to give back to the board, at the base, on leaving Mate mode:
-   * the game as it was before Mate mode put the mate line in its place. */
-  const mateReturnRef = useRef<PointDto[] | null>(null);
+  /** The game as it was on entering Mate mode, its moves and the board's
+   * place in them, given back on leaving it: what the board did in Mate mode
+   * is undone. */
+  const mateReturnRef = useRef<{ moves: PointDto[]; ply: number } | null>(
+    null,
+  );
   const [mateForm, setMateForm] = useState<MateForm>(DEFAULT_MATE_FORM);
   /** The Mate tab shows the whole mate line on the board, or only its next
    * move. */
@@ -577,32 +580,28 @@ export function App() {
   const enterMateMode = useCallback(
     (line: MateLine) => {
       if (mateModeRef.current) return;
-      mateReturnRef.current = [...gameRef.current.allMoves];
+      mateReturnRef.current = {
+        moves: [...gameRef.current.allMoves],
+        ply: gameRef.current.moves.length,
+      };
       setMateMode(true);
       void mateGoto(line, 0);
     },
     [mateGoto, setMateMode],
   );
 
-  /** Back to Default mode. With `toBase`, or on the base already, the board
-   * goes back to the base with the game it had before Mate mode; else it
-   * stays where it is, the mate line its redo moves. */
+  /** Back to Default mode: the board gets back the game it had on entering
+   * Mate mode, at the same move, whatever was done in Mate mode. */
   const exitMateMode = useCallback(
-    async (toBase: boolean) => {
+    async () => {
       if (!mateModeRef.current) return;
       setMateMode(false);
-      const line = mateLineRef.current;
       const saved = mateReturnRef.current;
       mateReturnRef.current = null;
       if (thinkingRef.current?.kind === "mate") await stopSearch();
-      if (!line) return;
-      const atBase = gameRef.current.moves.length === line.baseMoves.length;
-      if (!toBase && !atBase) return;
+      if (!saved) return;
       try {
-        const next = await client.gameSnapshot(
-          saved ?? [...line.baseMoves, ...line.path],
-          line.baseMoves.length,
-        );
+        const next = await client.gameSnapshot(saved.moves, saved.ply);
         gameRef.current = next;
         setGame(next);
         setStatus("");
@@ -1051,14 +1050,14 @@ export function App() {
   ]);
 
   /** Entering the Mate tab stops the engine: Solve takes Start's place there.
-   * Leaving it ends Mate mode, the board back on the base. */
+   * Leaving it ends Mate mode, the board back as it was before. */
   const changeTab = (next: string) => {
     if (next === "mate" && tab !== "mate") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
     }
     if (next !== "mate" && tab === "mate") {
-      void exitMateMode(true);
+      void exitMateMode();
     }
     setTab(next);
   };
@@ -1240,9 +1239,12 @@ export function App() {
                             !mateDeviating &&
                             mateStep < mateLine.path.length,
                           onPlay: () => navigate("redo"),
+                          // The mate goes with Mate mode: the board back as
+                          // it was shows no mate.
                           onClear: () => {
-                            void exitMateMode(false);
+                            void exitMateMode();
                             setMateLine(null);
+                            setMateRun(null);
                           },
                         }
                       : null
