@@ -142,6 +142,8 @@ export interface MateQueryDto {
   timeMs: number | null;
   /** The mate proven at the smallest limit, at the cost of further searches. */
   shortest: boolean;
+  /** Drop the attacker's fours the mate does not need from the path. */
+  dropRedundantFour: boolean;
   /** Only the mates that start with this attacker's move; none for any. */
   first?: PointDto | null;
 }

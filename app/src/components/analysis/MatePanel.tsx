@@ -1,18 +1,19 @@
+import { RotateCcw } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  formatMateEnd,
   opponentOf,
   pointToNotation,
-  SOLVE_MODES,
   solveModeLabel,
-  type MateEndDto,
   type MateLine,
   type MateQueryDto,
   type MateRun,
@@ -25,25 +26,24 @@ import { cn } from "@/lib/utils";
 /** The Mate tab's form, kept by the caller so that it survives tab switches. */
 export interface MateForm {
   mode: SolveModeDto;
-  /** The side to move, or the opponent after the side to move passes. */
-  attacker: "toMove" | "opponent";
   vcfLimit: string;
   vctLimit: string;
   threatLimit: string;
   maxNodes: string;
   timeSec: string;
   shortest: boolean;
+  dropRedundantFour: boolean;
 }
 
 export const DEFAULT_MATE_FORM: MateForm = {
   mode: "vctDfpns",
-  attacker: "toMove",
   vcfLimit: "100",
   vctLimit: "20",
   threatLimit: "5",
   maxNodes: "",
   timeSec: "10",
   shortest: false,
+  dropRedundantFour: false,
 };
 
 /** The query `form` asks on a position with `turn` to move, or an error. */
@@ -74,12 +74,13 @@ export function mateQueryOf(
   }
   return {
     mode: form.mode,
-    attacker: form.attacker === "toMove" ? turn : opponentOf(turn),
+    attacker: turn,
     limit: limit as number,
     threatLimit: threatLimit as number,
     maxNodes: maxNodes as number | null,
     timeMs: timeMs as number | null,
     shortest: form.shortest,
+    dropRedundantFour: form.dropRedundantFour,
   };
 }
 
@@ -94,12 +95,11 @@ export interface MatePanelProps {
    * moves the board has gone past its base. */
   line: { line: MateLine; step: number } | null;
   currentKey: string;
-  onChangeForm: (form: MateForm) => void;
 }
 
-/** The Mate tab: the solver's settings and its latest answer. Solve and Stop
- * are below the board, in Start's place. */
-
+/** The Mate tab, in two columns: the latest answer's card, and the mate's
+ * moves. The mode, the solver's settings, Solve and Stop are below the
+ * board. */
 export function MatePanel({
   form,
   turn,
@@ -107,125 +107,322 @@ export function MatePanel({
   run,
   line,
   currentKey,
-  onChangeForm,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
-  const set = (patch: Partial<MateForm>) => onChangeForm({ ...form, ...patch });
-  const vcf = form.mode === "vcf";
 
-  return (
-    // pt-1 keeps the selected button's ring clear of the tab's scroll edge.
-    <div className="flex flex-col gap-4 pt-1">
-      <div className="flex flex-col gap-3 text-sm">
-        <Row label="Attacker">
-          <Segmented
-            equalWidths
-            options={[
-              {
-                id: "toMove",
-                label: <AttackerLabel player={turn} text="To move" />,
-              },
-              {
-                id: "opponent",
-                label: (
-                  <AttackerLabel
-                    player={opponentOf(turn)}
-                    text="After a pass"
-                  />
-                ),
-              },
-            ]}
-            value={form.attacker}
-            onChange={(attacker) => set({ attacker })}
-          />
-        </Row>
-        <Row label="Mode">
-          <Segmented
-            options={SOLVE_MODES}
-            value={form.mode}
-            onChange={(mode) => set({ mode })}
-          />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <label className="flex items-center gap-1.5">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={form.shortest}
-                  onChange={(e) => set({ shortest: e.target.checked })}
-                />
-                <span>shortest</span>
-              </label>
-            </TooltipTrigger>
-            <TooltipContent>
-              The mate at the smallest limit; costs further searches
-            </TooltipContent>
-          </Tooltip>
-        </Row>
-        <Row label="Depths">
-          <NumberField
-            label="limit"
-            tip="Attacker moves in the main line"
-            value={vcf ? form.vcfLimit : form.vctLimit}
-            onChange={(v) => set(vcf ? { vcfLimit: v } : { vctLimit: v })}
-          />
-          <NumberField
-            label="threat"
-            tip="Attacker moves in the VCF that tells a threat from an ordinary move"
-            value={form.threatLimit}
-            disabled={vcf}
-            onChange={(threatLimit) => set({ threatLimit })}
-          />
-        </Row>
-        <Row label="Budget">
-          <NumberField
-            label="seconds"
-            tip="Time limit; empty for none"
-            value={form.timeSec}
-            placeholder="none"
-            onChange={(timeSec) => set({ timeSec })}
-          />
-          <NumberField
-            label="nodes"
-            tip="Node limit; empty for none"
-            value={form.maxNodes}
-            placeholder="none"
-            wide
-            onChange={(maxNodes) => set({ maxNodes })}
-          />
-        </Row>
-        {runningSec !== null && (
-          <p className="text-muted-foreground">
-            solving… {runningSec.toFixed(1)} s
-          </p>
-        )}
-        {typeof query === "string" && (
-          <p className="text-destructive">{query}</p>
-        )}
-      </div>
+  // The card: the current mate line in Mate mode, or else the latest call.
+  // The moves shown: the current mate line in Mate mode, or else the mate
+  // found on the board's position.
+  const card =
+    line !== null ? (
+      <RunCard
+        run={line.line.run}
+        stale={false}
+        mate={line.line.path}
+      />
+    ) : (
+      run !== null && <RunCard run={run} stale={run.movesKey !== currentKey} />
+    );
+  const moves =
+    line !== null
+      ? {
+          path: line.line.path,
+          attacker: line.line.run.query.attacker,
+          firstPly: firstPlyOf(line.line.run),
+          step: line.step,
+        }
+      : run !== null &&
+          run.movesKey === currentKey &&
+          run.answer.status === "found"
+        ? {
+            path: run.answer.path,
+            attacker: run.query.attacker,
+            firstPly: firstPlyOf(run),
+            step: undefined,
+          }
+        : null;
 
+  const left = (
+    <div className="flex flex-col gap-4">
+      {card}
+      {runningSec !== null && (
+        <p className="text-sm text-muted-foreground">
+          solving… {runningSec.toFixed(1)} s
+        </p>
+      )}
+      {typeof query === "string" && (
+        <p className="text-sm text-destructive">{query}</p>
+      )}
       {line === null && run === null && runningSec === null && (
         <p className="text-sm text-muted-foreground">
-          Solve below the board asks quintet&apos;s mate solver directly on the
-          position on the board. A mate found starts Mate mode: the arrows and
+          Solve below the board asks quintet&apos;s mate solver directly for
+          the side to move. A mate found starts Mate mode: the arrows and
           Play walk its moves, and a move off it on the board is solved
           again.
         </p>
       )}
-
-      {line !== null ? (
-        <RunCard
-          run={line.line.run}
-          stale={false}
-          mate={{ path: line.line.path, end: line.line.end }}
-          step={line.step}
-        />
-      ) : (
-        run !== null && (
-          <RunCard run={run} stale={run.movesKey !== currentKey} />
-        )
-      )}
     </div>
+  );
+
+  // Before any answer, the left column alone: no moves to put beside it.
+  if (line === null && run === null) return <div className="pt-1">{left}</div>;
+
+  return (
+    // pt-1 keeps the card clear of the tab's scroll edge.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-4 pt-1 max-sm:gap-3">
+      {left}
+
+      <Separator orientation="vertical" />
+
+      <div className="min-w-0">
+        {moves !== null && <MateMovesTable {...moves} />}
+      </div>
+    </div>
+  );
+}
+
+/** The move number of the first move of `run`'s mate. */
+function firstPlyOf(run: MateRun): number {
+  return run.ply + (run.query.attacker === run.turn ? 1 : 2);
+}
+
+/** One row of the parameters: a text field, or `shortest`'s checkbox. */
+type ParamRow = {
+  name: string;
+  summary: string;
+  disabled?: boolean;
+} & (
+  | {
+      kind: "text";
+      value: string;
+      defaultValue: string;
+      placeholder?: string;
+      set: (v: string) => void;
+    }
+  | {
+      kind: "check";
+      value: boolean;
+      defaultValue: boolean;
+      set: (v: boolean) => void;
+    }
+);
+
+/** The solver's parameters, laid out like the Settings' Parameters; shown in
+ * a dialog from the toolbar. */
+export function MateParams({
+  form,
+  turn,
+  onChangeForm,
+}: {
+  form: MateForm;
+  turn: PlayerDto;
+  onChangeForm: (form: MateForm) => void;
+}) {
+  const query = mateQueryOf(form, turn);
+  const set = (patch: Partial<MateForm>) => onChangeForm({ ...form, ...patch });
+  const vcf = form.mode === "vcf";
+  const d = DEFAULT_MATE_FORM;
+  const rows: ParamRow[] = [
+    {
+      kind: "check",
+      name: "shortest",
+      summary: "The mate at the smallest limit; costs further searches",
+      value: form.shortest,
+      defaultValue: d.shortest,
+      set: (shortest) => set({ shortest }),
+    },
+    {
+      kind: "check",
+      name: "drop_redundant_four",
+      summary: "Drop the attacker's fours the mate does not need from its moves",
+      value: form.dropRedundantFour,
+      defaultValue: d.dropRedundantFour,
+      set: (dropRedundantFour) => set({ dropRedundantFour }),
+    },
+    {
+      kind: "text",
+      name: "limit",
+      summary: `Attacker moves in the main line, for ${solveModeLabel(form.mode)}`,
+      value: vcf ? form.vcfLimit : form.vctLimit,
+      defaultValue: vcf ? d.vcfLimit : d.vctLimit,
+      set: (v) => set(vcf ? { vcfLimit: v } : { vctLimit: v }),
+    },
+    {
+      kind: "text",
+      name: "threat",
+      summary: vcf
+        ? "Not used by VCF"
+        : "Attacker moves in the VCF that tells a threat from an ordinary move",
+      value: form.threatLimit,
+      defaultValue: d.threatLimit,
+      disabled: vcf,
+      set: (threatLimit) => set({ threatLimit }),
+    },
+    {
+      kind: "text",
+      name: "seconds",
+      summary: "Time limit; empty for none",
+      value: form.timeSec,
+      defaultValue: d.timeSec,
+      placeholder: "none",
+      set: (timeSec) => set({ timeSec }),
+    },
+    {
+      kind: "text",
+      name: "nodes",
+      summary: "Node limit; empty for none",
+      value: form.maxNodes,
+      defaultValue: d.maxNodes,
+      placeholder: "none",
+      set: (maxNodes) => set({ maxNodes }),
+    },
+  ];
+  const modified = (r: ParamRow) => !r.disabled && r.value !== r.defaultValue;
+  const changed = rows.filter(modified).length;
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-medium">Parameters</h3>
+        <span className="text-xs whitespace-nowrap text-muted-foreground">
+          {changed === 0 ? "all defaults" : `${changed} changed`}
+        </span>
+        <Button
+          size="sm"
+          variant="outline"
+          className="ml-auto"
+          disabled={changed === 0}
+          onClick={() => onChangeForm({ ...DEFAULT_MATE_FORM, mode: form.mode })}
+        >
+          <RotateCcw />
+          Reset
+        </Button>
+      </div>
+      <div className="flex flex-col gap-1">
+        {rows.map((r) => (
+          <div key={r.name} className="flex items-center gap-2">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 truncate font-mono text-xs",
+                    modified(r) &&
+                      "font-semibold text-blue-700 dark:text-blue-300",
+                    r.disabled && "text-muted-foreground",
+                  )}
+                >
+                  {r.name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent side="top">{r.summary}</TooltipContent>
+            </Tooltip>
+            {r.kind === "text" ? (
+              <Input
+                inputMode="numeric"
+                className="h-7 w-24 text-right font-mono text-xs md:text-xs"
+                value={r.value}
+                placeholder={r.placeholder}
+                disabled={r.disabled}
+                onChange={(e) => r.set(e.target.value)}
+              />
+            ) : (
+              <span className="flex h-7 w-24 items-center justify-end">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  aria-label={r.name}
+                  checked={r.value}
+                  onChange={(e) => r.set(e.target.checked)}
+                />
+              </span>
+            )}
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-7"
+              disabled={!modified(r)}
+              // Each branch narrows `r` so that its `set` takes its value.
+              onClick={() =>
+                r.kind === "text"
+                  ? r.set(r.defaultValue)
+                  : r.set(r.defaultValue)
+              }
+              aria-label={`Reset ${r.name}`}
+            >
+              <RotateCcw />
+            </Button>
+          </div>
+        ))}
+      </div>
+      {typeof query === "string" && (
+        <p className="text-sm text-destructive">{query}</p>
+      )}
+    </section>
+  );
+}
+
+/** The mate's moves, one a row. In Mate mode, the moves played are dimmed
+ * and the next one is marked. */
+function MateMovesTable({
+  path,
+  attacker,
+  firstPly,
+  step,
+}: {
+  path: PointDto[];
+  attacker: PlayerDto;
+  firstPly: number;
+  step: number | undefined;
+}) {
+  const rowRefs = useRef<(HTMLTableRowElement | null)[]>([]);
+  useEffect(() => {
+    if (step === undefined) return;
+    rowRefs.current[Math.min(step, path.length - 1)]?.scrollIntoView({
+      block: "nearest",
+    });
+  }, [step, path]);
+
+  return (
+    <Table className="table-fixed">
+      <TableBody>
+        {path.map((p, i) => (
+          <TableRow
+            key={i}
+            ref={(el) => {
+              rowRefs.current[i] = el;
+            }}
+            className={cn(
+              "font-mono tabular-nums hover:bg-transparent",
+              step !== undefined && i < step && "opacity-50",
+              step === i && "bg-muted font-semibold",
+            )}
+          >
+            <TableCell className="w-12 py-1 text-right text-muted-foreground">
+              {firstPly + i}
+            </TableCell>
+            <TableCell className="py-1">
+              <span className="flex items-center gap-2">
+                <StoneDot
+                  player={i % 2 === 0 ? attacker : opponentOf(attacker)}
+                />
+                {pointToNotation(p)}
+              </span>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function StoneDot({ player }: { player: PlayerDto }) {
+  return (
+    <span
+      className={cn(
+        "size-3 shrink-0 rounded-full border border-neutral-500",
+        player === "black" ? "bg-neutral-950" : "bg-neutral-50",
+      )}
+    />
   );
 }
 
@@ -233,224 +430,85 @@ function RunCard({
   run,
   stale,
   mate,
-  step,
 }: {
   run: MateRun;
   stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
-  mate?: { path: PointDto[]; end: MateEndDto };
-  /** In Mate mode, the moves the board has gone past the base. */
-  step?: number;
+  mate?: PointDto[];
 }) {
   const { query, answer } = run;
-  const found =
-    mate ?? (answer.status === "found" ? { path: answer.path, end: answer.end } : null);
-  const status = found
-    ? `found, ${found.path.length} ${found.path.length === 1 ? "move" : "moves"}`
+  const found = mate ?? (answer.status === "found" ? answer.path : null);
+  // The answer's word coloured, the rest muted.
+  const [verdict, verdictClass, detail] = found
+    ? [
+        "found",
+        "text-green-600 dark:text-green-400",
+        `, ${found.length} ${found.length === 1 ? "move" : "moves"}`,
+      ]
     : answer.status === "none"
-      ? "no mate"
-      : "unknown (budget ran out)";
-  const firstPly = run.ply + (query.attacker === run.turn ? 1 : 2);
+      ? ["no mate", "text-red-600 dark:text-red-400", ""]
+      : ["unknown", "text-muted-foreground", " (budget ran out)"];
   const nps =
     run.elapsedMs > 0 ? Math.round((run.nodes * 1000) / run.elapsedMs) : 0;
   return (
     <Card
-      className={cn(
-        "shadow-none",
-        stale && "opacity-60",
-        step !== undefined && "border-purple-500/40",
-      )}
+      className={cn("gap-3 py-4 shadow-none", stale && "opacity-60")}
     >
-      <CardHeader>
-        <CardTitle className="flex items-baseline gap-2">
-          <span>
-            {solveModeLabel(query.mode)} for {query.attacker}
-          </span>
-          <span
-            className={cn(
-              "text-sm font-normal",
-              found
-                ? "text-emerald-600 dark:text-emerald-400"
-                : "text-muted-foreground",
-            )}
-          >
-            {status}
-          </span>
-          {stale ? (
-            <span className="ml-auto text-xs font-normal text-muted-foreground">
-              earlier position (move {run.ply})
-            </span>
-          ) : (
-            step !== undefined &&
-            found && (
-              <span className="ml-auto text-xs font-normal text-muted-foreground">
-                Mate mode, {Math.min(step, found.path.length)} of{" "}
-                {found.path.length} played
-              </span>
-            )
-          )}
+      {/* Each part on a line of its own, so that a narrow column does not
+          break them. */}
+      <CardHeader className="gap-0.5 px-4 max-sm:px-3">
+        <CardTitle>
+          {solveModeLabel(query.mode)} for {query.attacker}
         </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-1 text-sm">
-        {found && (
-          <>
-            <p className="font-mono leading-relaxed break-words">
-              {found.path.map((p, i) => (
-                <span
-                  key={i}
-                  className={cn(
-                    "mr-2 inline-block",
-                    step !== undefined && i < step && "opacity-50",
-                    step === i && "font-semibold",
-                  )}
-                >
-                  <span className="text-muted-foreground">{firstPly + i}.</span>
-                  {pointToNotation(p)}
-                </span>
-              ))}
-            </p>
-            <Kv label="ends" value={formatMateEnd(found.end)} />
-          </>
+        <span className="text-sm text-muted-foreground">
+          <span className={verdictClass}>{verdict}</span>
+          {detail}
+        </span>
+        {stale && (
+          <span className="text-xs text-muted-foreground">
+            earlier position (move {run.ply})
+          </span>
         )}
-        <Kv label="limits" value={describeLimits(query)} />
-        <Kv
-          label="cost"
-          value={`${run.nodes.toLocaleString()} nodes in ${(run.elapsedMs / 1000).toFixed(2)} s (${nps.toLocaleString()} node/s)`}
+      </CardHeader>
+      {/* One figure a row, its name and value at the two ends, like the
+          solver's parameters. */}
+      <CardContent className="flex flex-col gap-1 px-4 max-sm:px-3">
+        <Stat label="time" value={`${(run.elapsedMs / 1000).toFixed(2)} s`} />
+        <Stat label="nodes" value={run.nodes.toLocaleString()} />
+        <Stat label="nodes/s" value={nps.toLocaleString()} />
+        <Stat
+          label="limit"
+          value={`${query.limit}${query.shortest ? ", shortest" : ""}`}
+        />
+        {query.mode !== "vcf" && (
+          <Stat label="threat" value={String(query.threatLimit)} />
+        )}
+        <Stat
+          label="time limit"
+          value={query.timeMs === null ? "none" : `${query.timeMs / 1000} s`}
+        />
+        <Stat
+          label="node limit"
+          value={
+            query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()
+          }
+        />
+        <Stat
+          label="drop redundant four"
+          value={query.dropRedundantFour ? "on" : "off"}
         />
       </CardContent>
     </Card>
   );
 }
 
-function describeLimits(q: MateQueryDto): string {
-  const parts: string[] = [];
-  parts.push(`limit ${q.limit}`);
-  if (q.mode !== "vcf") parts.push(`threat ${q.threatLimit}`);
-  parts.push(
-    q.maxNodes === null
-      ? "no node limit"
-      : `${q.maxNodes.toLocaleString()} nodes`,
-  );
-  parts.push(q.timeMs === null ? "no time limit" : `${q.timeMs / 1000} s`);
-  if (q.shortest) parts.push("shortest");
-  return parts.join(", ");
-}
-
-function Row({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+/** One figure of the card: its name at the left, its value at the right. */
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3">
-      <span className="w-16 shrink-0 text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {children}
-      </div>
-    </div>
-  );
-}
-
-/** A stone of the attacker's colour, then `text`. */
-function AttackerLabel({ player, text }: { player: PlayerDto; text: string }) {
-  return (
-    <>
-      <span
-        className={cn(
-          "size-3.5 shrink-0 rounded-full border border-neutral-500",
-          player === "black" ? "bg-neutral-950" : "bg-neutral-50",
-        )}
-      />
-      {/* Fills the rest of the button: the stone at its left, the text
-          centred in what is left. */}
-      <span className="flex-1 text-center">{text}</span>
-    </>
-  );
-}
-
-function Segmented<T extends string>({
-  options,
-  value,
-  equalWidths,
-  onChange,
-}: {
-  options: { id: T; label: React.ReactNode }[];
-  value: T;
-  /** All the buttons as wide as the widest. */
-  equalWidths?: boolean;
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div
-      className={cn(
-        "gap-1",
-        equalWidths ? "grid auto-cols-fr grid-flow-col" : "flex flex-wrap",
-      )}
-    >
-      {options.map((o) => (
-        <Button
-          key={o.id}
-          size="sm"
-          variant={o.id === value ? "secondary" : "ghost"}
-          className={cn(o.id === value && "ring-1 ring-border")}
-          onClick={() => onChange(o.id)}
-        >
-          {o.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
-function NumberField({
-  label,
-  tip,
-  value,
-  placeholder,
-  disabled,
-  wide,
-  onChange,
-}: {
-  label: string;
-  tip: string;
-  value: string;
-  placeholder?: string;
-  disabled?: boolean;
-  wide?: boolean;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <label
-          className={cn(
-            "flex items-center gap-1.5",
-            disabled && "text-muted-foreground opacity-50",
-          )}
-        >
-          <span className="font-mono">{label}</span>
-          <Input
-            className={cn("h-8 text-right font-mono", wide ? "w-28" : "w-14")}
-            inputMode="numeric"
-            value={value}
-            placeholder={placeholder}
-            disabled={disabled}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        </label>
-      </TooltipTrigger>
-      <TooltipContent>{tip}</TooltipContent>
-    </Tooltip>
-  );
-}
-
-function Kv({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline gap-2">
-      <span className="w-12 shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 flex-1 font-mono">{value}</span>
+    <div className="flex items-baseline justify-between gap-2 font-mono text-xs">
+      {/* A long name wraps; the value keeps whole. */}
+      <span className="min-w-0 text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-right whitespace-nowrap">{value}</span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 //! The Mate tab: one direct call of quintet's mate solver
 //! ([`quintet::mate::solve_path_with_budget`]) on the GUI's position, with
-//! quintet's knobs exposed as they are. The path always has its redundant
-//! fours dropped; `shortest` is the caller's choice.
+//! quintet's knobs exposed as they are; `shortest` and dropping the path's
+//! redundant fours are the caller's choice.
 //!
 //! Nothing of an engine is in between: the answer is the one quintet gives
 //! for these limits, on a fresh solver.
@@ -59,6 +59,10 @@ pub struct MateQueryDto {
     /// Report the mate proven at the smallest limit (quintet's
     /// [`PathOptions::shortest`]), at the cost of further searches.
     pub shortest: bool,
+    /// Drop the attacker's fours the mate does not need from the path
+    /// (quintet's [`PathOptions::drop_redundant_four`]).
+    #[serde(default)]
+    pub drop_redundant_four: bool,
     /// Only the mates that start with this attacker's move (quintet's
     /// `solve_attack`); `None` for any. The path then starts with it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,7 +77,7 @@ impl MateQueryDto {
     fn path_options(&self) -> PathOptions {
         PathOptions::new()
             .with_shortest(self.shortest)
-            .with_drop_redundant_four(true)
+            .with_drop_redundant_four(self.drop_redundant_four)
     }
 }
 
@@ -162,6 +166,7 @@ mod tests {
             max_nodes: None,
             time_ms: None,
             shortest: false,
+            drop_redundant_four: true,
             first: None,
         }
     }

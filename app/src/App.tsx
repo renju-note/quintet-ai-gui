@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   DEFAULT_MATE_FORM,
   MatePanel,
+  MateParams,
   mateQueryOf,
   type MateForm,
 } from "@/components/analysis/MatePanel";
@@ -169,10 +170,17 @@ export function App() {
   /** Mate mode: the board and the arrows walk the mate line from its base. */
   const [mateMode, setMateModeState] = useState(false);
   const mateModeRef = useRef(false);
-  /** The moves to give back to the board, at the base, on leaving Mate mode:
-   * the game as it was before Mate mode put the mate line in its place. */
-  const mateReturnRef = useRef<PointDto[] | null>(null);
+  /** The game as it was on entering Mate mode, its moves and the board's
+   * place in them, given back on leaving it: what the board did in Mate mode
+   * is undone. */
+  const mateReturnRef = useRef<{ moves: PointDto[]; ply: number } | null>(
+    null,
+  );
   const [mateForm, setMateForm] = useState<MateForm>(DEFAULT_MATE_FORM);
+  /** The Mate tab shows the whole mate line on the board, or only its next
+   * move. */
+  const [showMateLine, setShowMateLine] = useState(true);
+  const [mateSettingsOpen, setMateSettingsOpen] = useState(false);
   const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
@@ -572,32 +580,28 @@ export function App() {
   const enterMateMode = useCallback(
     (line: MateLine) => {
       if (mateModeRef.current) return;
-      mateReturnRef.current = [...gameRef.current.allMoves];
+      mateReturnRef.current = {
+        moves: [...gameRef.current.allMoves],
+        ply: gameRef.current.moves.length,
+      };
       setMateMode(true);
       void mateGoto(line, 0);
     },
     [mateGoto, setMateMode],
   );
 
-  /** Back to Default mode. With `toBase`, or on the base already, the board
-   * goes back to the base with the game it had before Mate mode; else it
-   * stays where it is, the mate line its redo moves. */
+  /** Back to Default mode: the board gets back the game it had on entering
+   * Mate mode, at the same move, whatever was done in Mate mode. */
   const exitMateMode = useCallback(
-    async (toBase: boolean) => {
+    async () => {
       if (!mateModeRef.current) return;
       setMateMode(false);
-      const line = mateLineRef.current;
       const saved = mateReturnRef.current;
       mateReturnRef.current = null;
       if (thinkingRef.current?.kind === "mate") await stopSearch();
-      if (!line) return;
-      const atBase = gameRef.current.moves.length === line.baseMoves.length;
-      if (!toBase && !atBase) return;
+      if (!saved) return;
       try {
-        const next = await client.gameSnapshot(
-          saved ?? [...line.baseMoves, ...line.path],
-          line.baseMoves.length,
-        );
+        const next = await client.gameSnapshot(saved.moves, saved.ply);
         gameRef.current = next;
         setGame(next);
         setStatus("");
@@ -678,8 +682,8 @@ export function App() {
     [client, mateGoto, setMateLine, startMateCall],
   );
 
-  /** Solve in the Mate tab: a mate found with the attacker to move becomes
-   * the current mate line, and Mate mode starts on this position. */
+  /** Solve in the Mate tab, for the side to move: a mate found becomes the
+   * current mate line, and Mate mode starts on this position. */
   const solveMate = useCallback(
     (query: MateQueryDto) => {
       const g = gameRef.current;
@@ -951,7 +955,7 @@ export function App() {
       : null;
   const mateDeviating = mateMode && thinking?.deviation === true;
   /** Outside Mate mode, the Mate tab shows a mate found on the board's
-   * position that is no mate line: one for the attacker after a pass. */
+   * position that is no mate line. */
   const shownMateRun =
     tab === "mate" && !mateMode && mateRun?.movesKey === currentKey
       ? mateRun
@@ -984,18 +988,40 @@ export function App() {
     [shownOverlay, currentAnalysis, shownMateRun, game.turn, game.fourBlock],
   );
   /** In Mate mode, the rest of the mate line from the board's position;
-   * nothing while the solver answers a move off the line. */
-  const { line, marks, lineFirst } =
-    mateLine !== null && mateStep !== null
-      ? {
-          line: mateDeviating ? [] : mateLine.path.slice(mateStep),
-          marks: [],
-          lineFirst: game.turn,
-        }
-      : overlayContent;
+   * nothing while the solver answers a move off the line. With the mate
+   * line's toggle off, only its next move. */
+  const { line, marks, lineFirst } = useMemo(() => {
+    const content =
+      mateLine !== null && mateStep !== null
+        ? {
+            line: mateDeviating ? [] : mateLine.path.slice(mateStep),
+            marks: [],
+            lineFirst: game.turn,
+          }
+        : overlayContent;
+    return tab === "mate" && !showMateLine
+      ? { ...content, line: content.line.slice(0, 1) }
+      : content;
+  }, [
+    mateLine,
+    mateStep,
+    mateDeviating,
+    game.turn,
+    overlayContent,
+    tab,
+    showMateLine,
+  ]);
+  /** The mate's finish, when the board shows the moves up to it. */
   const mateFinish = useMemo(() => {
     if (mateLine !== null && mateMode) {
       if (mateDeviating) return [];
+      if (
+        !showMateLine &&
+        game.moves.length - mateLine.baseMoves.length <
+          mateLine.path.length - 1
+      ) {
+        return [];
+      }
       const base = mateLine.baseMoves.length;
       return mateFinishSegments(
         game.stones.filter((st) => st.moveNumber <= base),
@@ -1004,7 +1030,8 @@ export function App() {
         mateLine.end,
       );
     }
-    return shownMateRun?.answer.status === "found"
+    return shownMateRun?.answer.status === "found" &&
+      (showMateLine || shownMateRun.answer.path.length <= 1)
       ? mateFinishSegments(
           game.stones,
           shownMateRun.answer.path,
@@ -1012,17 +1039,25 @@ export function App() {
           shownMateRun.answer.end,
         )
       : [];
-  }, [mateLine, mateMode, mateDeviating, shownMateRun, game.stones]);
+  }, [
+    mateLine,
+    mateMode,
+    mateDeviating,
+    showMateLine,
+    shownMateRun,
+    game.stones,
+    game.moves.length,
+  ]);
 
   /** Entering the Mate tab stops the engine: Solve takes Start's place there.
-   * Leaving it ends Mate mode, the board back on the base. */
+   * Leaving it ends Mate mode, the board back as it was before. */
   const changeTab = (next: string) => {
     if (next === "mate" && tab !== "mate") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
     }
     if (next !== "mate" && tab === "mate") {
-      void exitMateMode(true);
+      void exitMateMode();
     }
     setTab(next);
   };
@@ -1204,9 +1239,12 @@ export function App() {
                             !mateDeviating &&
                             mateStep < mateLine.path.length,
                           onPlay: () => navigate("redo"),
+                          // The mate goes with Mate mode: the board back as
+                          // it was shows no mate.
                           onClear: () => {
-                            void exitMateMode(false);
+                            void exitMateMode();
                             setMateLine(null);
+                            setMateRun(null);
                           },
                         }
                       : null
@@ -1220,6 +1258,12 @@ export function App() {
                   mate={
                     tab === "mate"
                       ? {
+                          mode: mateForm.mode,
+                          onSelectMode: (mode) =>
+                            setMateForm((f) => ({ ...f, mode })),
+                          showLine: showMateLine,
+                          onToggleShowLine: () => setShowMateLine((v) => !v),
+                          onOpenSettings: () => setMateSettingsOpen(true),
                           canSolve: solveBlocked === null,
                           solving: thinking?.kind === "mate",
                           solveBlocked,
@@ -1342,7 +1386,6 @@ export function App() {
                         : null
                     }
                     currentKey={currentKey}
-                    onChangeForm={setMateForm}
                   />
                 </TabsContent>
 
@@ -1395,6 +1438,27 @@ export function App() {
                 idx === 0 ? [next, prev[1]] : [prev[0], next],
               )
             }
+          />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mateSettingsOpen} onOpenChange={setMateSettingsOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          // Focus the dialog itself, as Settings does: focusing its first
+          // button would pop up the button's tooltip.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+          className="w-auto outline-none sm:max-w-sm"
+        >
+          <DialogHeader className="text-left">
+            <DialogTitle>Mate solver</DialogTitle>
+          </DialogHeader>
+          <MateParams
+            form={mateForm}
+            turn={game.turn}
+            onChangeForm={setMateForm}
           />
         </DialogContent>
       </Dialog>

@@ -13,6 +13,7 @@ import {
   Gauge,
   Hash,
   Infinity as NoTimeLimit,
+  ListOrdered,
   type LucideIcon,
   Play,
   RotateCcw,
@@ -38,6 +39,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -58,8 +60,11 @@ import {
 import {
   OVERLAY_LABELS,
   OVERLAY_MENU,
+  SOLVE_MODES,
+  solveModeLabel,
   type BoardOverlay,
   type PresetDto,
+  type SolveModeDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 import { BOARD_COLORS, type BoardColor } from "./BoardView";
@@ -75,6 +80,12 @@ const CUSTOM_PRESET = "";
 const MATE_NAV_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 /** Play's colours, in Auto mode and in Mate mode. */
+/** The mate line's toggle when on: purple, like the arrows in Mate mode. */
+const MATE_TOGGLE_ON_CLASS =
+  "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
+/** Stop's colours, also Clear's in Mate mode. */
+const STOP_CLASS =
+  "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30";
 const PLAY_CLASS =
   "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:text-green-700 dark:border-green-500/30 dark:bg-green-600/20 dark:text-green-400 dark:hover:bg-green-600/30 dark:hover:text-green-400";
 const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
@@ -85,6 +96,14 @@ const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
 };
 
 export interface MateControls {
+  /** The solver's mode, picked in the menu in the time control's place. */
+  mode: SolveModeDto;
+  onSelectMode: (mode: SolveModeDto) => void;
+  /** The whole mate line on the board, or only its next move. */
+  showLine: boolean;
+  onToggleShowLine: () => void;
+  /** Opens the solver's parameters. */
+  onOpenSettings: () => void;
   /** The Mate tab's settings are valid and nothing runs. */
   canSolve: boolean;
   /** The solver is running: Stop is shown. */
@@ -115,9 +134,10 @@ export interface BoardControlsProps {
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
-  /** In the Mate tab: Solve (or Stop while it runs) takes Start's place, and
-   * the preset and overlay menus are off, the engine and its overlay being
-   * unused there. */
+  /** In the Mate tab: Solve (or Stop while it runs) takes Start's place, the
+   * mode menu the preset menu's, and the mate line's toggle and the solver's
+   * settings the overlay menu's, the engine and its overlay being unused
+   * there. */
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
@@ -207,7 +227,6 @@ export function BoardControls({
   onSaveFile,
   onPasteMoves,
 }: BoardControlsProps) {
-  const menusDisabled = mate !== null || mateLine !== null;
   const navClass = (enabled: boolean) =>
     mateLine !== null && enabled ? MATE_NAV_CLASS : undefined;
   const startTooltip =
@@ -408,67 +427,95 @@ export function BoardControls({
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center justify-end gap-1">
           <div className="mr-auto flex items-center gap-1">
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {/* A span keeps the tooltip while the button is disabled. */}
-                  <span className="flex">
+            {mate !== null ? (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" disabled={menusDisabled}>
+                      <Button variant="outline">
+                        {solveModeLabel(mate.mode)}
+                        <ChevronUp />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </TooltipTrigger>
+                  <TooltipContent>Mode of the mate solver</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="start" side="top" className="w-40">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Mode</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={mate.mode}
+                      onValueChange={(id) =>
+                        mate.onSelectMode(id as SolveModeDto)
+                      }
+                    >
+                      {SOLVE_MODES.map((m) => (
+                        <DropdownMenuRadioItem key={m.id} value={m.id}>
+                          {m.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">
                         {preset?.label ?? "Custom"}
                         <ChevronUp />
                       </Button>
                     </DropdownMenuTrigger>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {menusDisabled
-                    ? "Time control: not used in the Mate tab"
-                    : preset
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {preset
                       ? `Time control: ${preset.summary}`
                       : "Custom: engine, time control and parameters per colour"}
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="start" side="top" className="w-40">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Time control</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={preset?.name ?? CUSTOM_PRESET}
-                    onValueChange={(name) => {
-                      const p = presets.find((p) => p.name === name);
-                      if (p) onSelectPreset(p);
-                    }}
-                  >
-                    {presets.map((p) => (
-                      <Tooltip key={p.name}>
+                  </TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="start" side="top" className="w-40">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Time control</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={preset?.name ?? CUSTOM_PRESET}
+                      onValueChange={(name) => {
+                        const p = presets.find((p) => p.name === name);
+                        if (p) onSelectPreset(p);
+                      }}
+                    >
+                      {presets.map((p) => (
+                        <Tooltip key={p.name}>
+                          <TooltipTrigger asChild>
+                            <DropdownMenuRadioItem value={p.name}>
+                              {p.turnMs > 0 ? <Timer /> : <NoTimeLimit />}
+                              {p.label}
+                            </DropdownMenuRadioItem>
+                          </TooltipTrigger>
+                          <TooltipContent side="right">{p.summary}</TooltipContent>
+                        </Tooltip>
+                      ))}
+                      <Tooltip>
                         <TooltipTrigger asChild>
-                          <DropdownMenuRadioItem value={p.name}>
-                            {p.turnMs > 0 ? <Timer /> : <NoTimeLimit />}
-                            {p.label}
+                          {/* Opens Settings also when Custom is selected already. */}
+                          <DropdownMenuRadioItem
+                            value={CUSTOM_PRESET}
+                            onSelect={onSelectCustom}
+                          >
+                            <SlidersHorizontal />
+                            Custom
                           </DropdownMenuRadioItem>
                         </TooltipTrigger>
-                        <TooltipContent side="right">{p.summary}</TooltipContent>
+                        <TooltipContent side="right">
+                          Engine, time control and parameters per colour
+                        </TooltipContent>
                       </Tooltip>
-                    ))}
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        {/* Opens Settings also when Custom is selected already. */}
-                        <DropdownMenuRadioItem
-                          value={CUSTOM_PRESET}
-                          onSelect={onSelectCustom}
-                        >
-                          <SlidersHorizontal />
-                          Custom
-                        </DropdownMenuRadioItem>
-                      </TooltipTrigger>
-                      <TooltipContent side="right">
-                        Engine, time control and parameters per colour
-                      </TooltipContent>
-                    </Tooltip>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
 
@@ -496,7 +543,7 @@ export function BoardControls({
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
-                  className={AUTO_PAIR_BUTTON_CLASS}
+                  className={cn(AUTO_PAIR_BUTTON_CLASS, STOP_CLASS)}
                   onClick={mateLine.onClear}
                 >
                   <X />
@@ -512,7 +559,7 @@ export function BoardControls({
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
-                  className="w-28 max-sm:w-24 border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30"
+                  className={cn("w-28 max-sm:w-24", STOP_CLASS)}
                   onClick={mate.onStop}
                 >
                   <Square className="fill-current" />
@@ -563,10 +610,7 @@ export function BoardControls({
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
-                  className={cn(
-                    AUTO_PAIR_BUTTON_CLASS,
-                    "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30",
-                  )}
+                  className={cn(AUTO_PAIR_BUTTON_CLASS, STOP_CLASS)}
                   onClick={onStopAuto}
                 >
                   <Square className="fill-current" />
@@ -597,51 +641,73 @@ export function BoardControls({
 
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {/* A span keeps the tooltip while the button is disabled. */}
-                  <span className="flex max-w-full">
-                    <DropdownMenuTrigger asChild>
-                      <Button
+            {mate !== null ? (
+              <div className="flex items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* A span keeps the tooltip's data-state off the toggle,
+                        whose own data-state="on" colours it. */}
+                    <span className="flex">
+                      <Toggle
                         variant="outline"
-                        className="max-w-full"
-                        disabled={menusDisabled}
+                        className={MATE_TOGGLE_ON_CLASS}
+                        aria-label="Mate line"
+                        pressed={mate.showLine}
+                        onPressedChange={mate.onToggleShowLine}
                       >
+                        <ListOrdered />
+                      </Toggle>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {mate.showLine
+                      ? "Mate line: the whole line on the board"
+                      : "Mate line: only its next move on the board"}
+                  </TooltipContent>
+                </Tooltip>
+                <IconButton
+                  label="Mate solver settings"
+                  onClick={mate.onOpenSettings}
+                >
+                  <SlidersHorizontal />
+                </IconButton>
+              </div>
+            ) : (
+              <DropdownMenu>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="max-w-full">
                         <span className="truncate">
                           {OVERLAY_LABELS[overlay]}
                         </span>
                         <ChevronUp />
                       </Button>
                     </DropdownMenuTrigger>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {menusDisabled
-                    ? "On the board: not shown in the Mate tab"
-                    : "On the board"}
-                </TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end" side="top">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>On the board</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={overlay}
-                    onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
-                  >
-                    {OVERLAY_MENU.map((item) => {
-                      const Icon = OVERLAY_ICONS[item.id];
-                      return (
-                        <DropdownMenuRadioItem key={item.id} value={item.id}>
-                          <Icon />
-                          {item.label}
-                        </DropdownMenuRadioItem>
-                      );
-                    })}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  </TooltipTrigger>
+                  <TooltipContent>On the board</TooltipContent>
+                </Tooltip>
+                <DropdownMenuContent align="end" side="top">
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>On the board</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup
+                      value={overlay}
+                      onValueChange={(id) => onSelectOverlay(id as BoardOverlay)}
+                    >
+                      {OVERLAY_MENU.map((item) => {
+                        const Icon = OVERLAY_ICONS[item.id];
+                        return (
+                          <DropdownMenuRadioItem key={item.id} value={item.id}>
+                            <Icon />
+                            {item.label}
+                          </DropdownMenuRadioItem>
+                        );
+                      })}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
