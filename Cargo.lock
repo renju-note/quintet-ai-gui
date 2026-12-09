@@ -2558,8 +2558,8 @@ dependencies = [
 
 [[package]]
 name = "quintet"
-version = "0.13.2"
-source = "git+https://github.com/renju-note/quintet?rev=0be76835c0e88debbcc85039e2b58695464fe8fe#0be76835c0e88debbcc85039e2b58695464fe8fe"
+version = "0.13.3"
+source = "git+https://github.com/renju-note/quintet?rev=62b2dd9dd5ec7761935022029f238cb8dcf33d66#62b2dd9dd5ec7761935022029f238cb8dcf33d66"
 dependencies = [
  "lru",
  "wasm-bindgen",

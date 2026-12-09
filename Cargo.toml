@@ -38,7 +38,7 @@ repository = "https://github.com/renju-note/quintet-ai-gui"
 
 [workspace.dependencies]
 # The Renju mate solver: the rules (forbidden moves, fives) and the Mate tab.
-quintet = { git = "https://github.com/renju-note/quintet", rev = "0be76835c0e88debbcc85039e2b58695464fe8fe" }
+quintet = { git = "https://github.com/renju-note/quintet", rev = "62b2dd9dd5ec7761935022029f238cb8dcf33d66" }
 quintet-ai-app-core = { path = "crates/app-core" }
 quintet-ai-protocol = { path = "crates/protocol" }
 
