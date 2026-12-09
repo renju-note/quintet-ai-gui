@@ -71,6 +71,12 @@ const AUTO_PAIR_BUTTON_CLASS = "w-22 max-sm:w-12";
 const NAV_LABEL_CLASS = "max-sm:sr-only";
 /** The preset menu's value for "Custom". */
 const CUSTOM_PRESET = "";
+/** In Mate mode, the arrows that can walk the mate line. */
+const MATE_NAV_CLASS =
+  "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
+/** Play's colours, in Auto mode and in Mate mode. */
+const PLAY_CLASS =
+  "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:text-green-700 dark:border-green-500/30 dark:bg-green-600/20 dark:text-green-400 dark:hover:bg-green-600/30 dark:hover:text-green-400";
 const OVERLAY_ICONS: Record<BoardOverlay, LucideIcon> = {
   none: Ban,
   eval: Gauge,
@@ -89,6 +95,17 @@ export interface MateControls {
   onStop: () => void;
 }
 
+/** Mate mode: the arrows walk the current mate line from its base, and Play
+ * and Clear take Solve's place. */
+export interface MateLineControls {
+  /** The mate line has a next move and the solver is not answering. */
+  canPlay: boolean;
+  /** Plays the mate line's next move. */
+  onPlay: () => void;
+  /** Clears the mate line, back to Default mode. */
+  onClear: () => void;
+}
+
 export interface BoardControlsProps {
   canUndo: boolean;
   canRedo: boolean;
@@ -102,6 +119,8 @@ export interface BoardControlsProps {
    * the preset and overlay menus are off, the engine and its overlay being
    * unused there. */
   mate: MateControls | null;
+  /** In Mate mode, in `mate`'s place. */
+  mateLine: MateLineControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays after Start (not set to Manual). */
@@ -164,6 +183,7 @@ export function BoardControls({
   preset,
   overlay,
   mate,
+  mateLine,
   autoPlaying,
   engineSides,
   canPlayNow,
@@ -187,7 +207,9 @@ export function BoardControls({
   onSaveFile,
   onPasteMoves,
 }: BoardControlsProps) {
-  const menusDisabled = mate !== null;
+  const menusDisabled = mate !== null || mateLine !== null;
+  const navClass = (enabled: boolean) =>
+    mateLine !== null && enabled ? MATE_NAV_CLASS : undefined;
   const startTooltip =
     engineSides[0] && engineSides[1]
       ? "The engine plays both colours"
@@ -259,19 +281,39 @@ export function BoardControls({
             </AlertDialog>
           </div>
 
-          <IconButton label="First move" disabled={!canUndo} onClick={onFirst}>
+          <IconButton
+            label={mateLine ? "Back to the mate's start" : "First move"}
+            disabled={!canUndo}
+            className={navClass(canUndo)}
+            onClick={onFirst}
+          >
             <SkipBack />
           </IconButton>
-          <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}>
+          <IconButton
+            label="Undo"
+            disabled={!canUndo}
+            className={navClass(canUndo)}
+            onClick={onUndo}
+          >
             <ChevronLeft />
           </IconButton>
         </div>
 
         <div className="flex items-center justify-start gap-1">
-          <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}>
+          <IconButton
+            label="Redo"
+            disabled={!canRedo}
+            className={navClass(canRedo)}
+            onClick={onRedo}
+          >
             <ChevronRight />
           </IconButton>
-          <IconButton label="Last move" disabled={!canRedo} onClick={onLast}>
+          <IconButton
+            label={mateLine ? "The mate's end" : "Last move"}
+            disabled={!canRedo}
+            className={navClass(canRedo)}
+            onClick={onLast}
+          >
             <SkipForward />
           </IconButton>
 
@@ -430,7 +472,41 @@ export function BoardControls({
           </div>
         </div>
 
-        {mate !== null ? (
+        {mateLine !== null ? (
+          /* The gap between Play and Clear aligns with the board center. */
+          <div className="grid grid-cols-2 gap-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {/* A span keeps the tooltip while the button is disabled. */}
+                <span className="flex">
+                  <Button
+                    variant="outline"
+                    className={cn(AUTO_PAIR_BUTTON_CLASS, PLAY_CLASS)}
+                    disabled={!mateLine.canPlay}
+                    onClick={mateLine.onPlay}
+                  >
+                    <Play className="fill-current" />
+                    <span className={NAV_LABEL_CLASS}>Play</span>
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>Play the mate&apos;s next move</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={AUTO_PAIR_BUTTON_CLASS}
+                  onClick={mateLine.onClear}
+                >
+                  <X />
+                  <span className={NAV_LABEL_CLASS}>Clear</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Clear the mate and leave Mate mode</TooltipContent>
+            </Tooltip>
+          </div>
+        ) : mate !== null ? (
           mate.solving ? (
             <Tooltip>
               <TooltipTrigger asChild>
@@ -473,10 +549,7 @@ export function BoardControls({
               <TooltipTrigger asChild>
                 <Button
                   variant="outline"
-                  className={cn(
-                    AUTO_PAIR_BUTTON_CLASS,
-                    "border-green-600/30 bg-green-600/10 text-green-700 hover:bg-green-600/20 hover:text-green-700 dark:border-green-500/30 dark:bg-green-600/20 dark:text-green-400 dark:hover:bg-green-600/30 dark:hover:text-green-400",
-                  )}
+                  className={cn(AUTO_PAIR_BUTTON_CLASS, PLAY_CLASS)}
                   disabled={!canPlayNow}
                   onClick={onPlayNow}
                 >
