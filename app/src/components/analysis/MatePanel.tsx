@@ -32,6 +32,7 @@ export interface MateForm {
   maxNodes: string;
   timeSec: string;
   shortest: boolean;
+  dropRedundantFour: boolean;
 }
 
 export const DEFAULT_MATE_FORM: MateForm = {
@@ -42,6 +43,7 @@ export const DEFAULT_MATE_FORM: MateForm = {
   maxNodes: "",
   timeSec: "10",
   shortest: false,
+  dropRedundantFour: false,
 };
 
 /** The query `form` asks on a position with `turn` to move, or an error. */
@@ -78,6 +80,7 @@ export function mateQueryOf(
     maxNodes: maxNodes as number | null,
     timeMs: timeMs as number | null,
     shortest: form.shortest,
+    dropRedundantFour: form.dropRedundantFour,
   };
 }
 
@@ -220,6 +223,14 @@ export function MateParams({
       value: form.shortest,
       defaultValue: d.shortest,
       set: (shortest) => set({ shortest }),
+    },
+    {
+      kind: "check",
+      name: "drop_redundant_four",
+      summary: "Drop the attacker's fours the mate does not need from its moves",
+      value: form.dropRedundantFour,
+      defaultValue: d.dropRedundantFour,
+      set: (dropRedundantFour) => set({ dropRedundantFour }),
     },
     {
       kind: "text",
