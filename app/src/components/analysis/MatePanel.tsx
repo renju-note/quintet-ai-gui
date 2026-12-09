@@ -11,11 +11,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  formatMateEnd,
   opponentOf,
   pointToNotation,
   solveModeLabel,
-  type MateEndDto,
   type MateLine,
   type MateQueryDto,
   type MateRun,
@@ -117,7 +115,7 @@ export function MatePanel({
       <RunCard
         run={line.line.run}
         stale={false}
-        mate={{ path: line.line.path, end: line.line.end }}
+        mate={line.line.path}
       />
     ) : (
       run !== null && <RunCard run={run} stale={run.movesKey !== currentKey} />
@@ -418,18 +416,16 @@ function RunCard({
   run: MateRun;
   stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
-  mate?: { path: PointDto[]; end: MateEndDto };
+  mate?: PointDto[];
 }) {
   const { query, answer } = run;
-  const found =
-    mate ??
-    (answer.status === "found" ? { path: answer.path, end: answer.end } : null);
+  const found = mate ?? (answer.status === "found" ? answer.path : null);
   // The answer's word coloured, the rest muted.
   const [verdict, verdictClass, detail] = found
     ? [
         "found",
         "text-green-600 dark:text-green-400",
-        `, ${found.path.length} ${found.path.length === 1 ? "move" : "moves"}`,
+        `, ${found.length} ${found.length === 1 ? "move" : "moves"}`,
       ]
     : answer.status === "none"
       ? ["no mate", "text-red-600 dark:text-red-400", ""]
@@ -456,68 +452,40 @@ function RunCard({
           </span>
         )}
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 px-4 max-sm:px-3">
-        {found && <Stat label="ends" value={formatMateEnd(found.end)} />}
-        <StatRow>
-          <Stat
-            label="limit"
-            value={`${query.limit}${query.shortest ? ", shortest" : ""}`}
-          />
-          {query.mode !== "vcf" && (
-            <Stat label="threat" value={String(query.threatLimit)} />
-          )}
-        </StatRow>
-        <StatRow>
-          <Stat
-            label="time limit"
-            value={
-              query.timeMs === null ? "none" : `${query.timeMs / 1000} s`
-            }
-          />
-          <Stat
-            label="node limit"
-            value={
-              query.maxNodes === null
-                ? "none"
-                : query.maxNodes.toLocaleString()
-            }
-          />
-        </StatRow>
-        {/* Three abreast where they fit, else wrapped. */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))] gap-x-4 gap-y-2 max-sm:gap-x-3">
-          <Stat label="nodes" value={run.nodes.toLocaleString()} />
-          <Stat
-            label="time"
-            value={`${(run.elapsedMs / 1000).toFixed(2)} s`}
-          />
-          <Stat label="nodes/s" value={nps.toLocaleString()} />
-        </div>
+      {/* One figure a row, its name and value at the two ends, like the
+          solver's parameters. */}
+      <CardContent className="flex flex-col gap-1 px-4 max-sm:px-3">
+        <Stat label="time" value={`${(run.elapsedMs / 1000).toFixed(2)} s`} />
+        <Stat label="nodes" value={run.nodes.toLocaleString()} />
+        <Stat label="nodes/s" value={nps.toLocaleString()} />
+        <Stat
+          label="limit"
+          value={`${query.limit}${query.shortest ? ", shortest" : ""}`}
+        />
+        {query.mode !== "vcf" && (
+          <Stat label="threat" value={String(query.threatLimit)} />
+        )}
+        <Stat
+          label="time limit"
+          value={query.timeMs === null ? "none" : `${query.timeMs / 1000} s`}
+        />
+        <Stat
+          label="node limit"
+          value={
+            query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()
+          }
+        />
       </CardContent>
     </Card>
   );
 }
 
-/** Two figures of the card abreast. */
-function StatRow({ children }: { children: React.ReactNode }) {
+/** One figure of the card: its name at the left, its value at the right. */
+function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid grid-cols-2 gap-x-4 gap-y-2 max-sm:gap-x-3">
-      {children}
-    </div>
-  );
-}
-
-/** One figure of the card: its name above its value. */
-function Stat({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="font-mono text-sm break-words max-sm:text-xs">{value}</span>
+    <div className="flex items-baseline justify-between gap-2 font-mono text-xs">
+      <span className="text-muted-foreground">{label}</span>
+      <span className="min-w-0 text-right break-words">{value}</span>
     </div>
   );
 }
