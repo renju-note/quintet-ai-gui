@@ -118,7 +118,6 @@ export function MatePanel({
         run={line.line.run}
         stale={false}
         mate={{ path: line.line.path, end: line.line.end }}
-        inMateMode
       />
     ) : (
       run !== null && <RunCard run={run} stale={run.movesKey !== currentKey} />
@@ -379,8 +378,7 @@ function MateMovesTable({
             className={cn(
               "font-mono tabular-nums hover:bg-transparent",
               step !== undefined && i < step && "opacity-50",
-              step === i &&
-                "bg-purple-500/10 font-semibold dark:bg-purple-500/20",
+              step === i && "bg-muted font-semibold",
             )}
           >
             <TableCell className="w-12 py-1 text-right text-muted-foreground">
@@ -416,13 +414,11 @@ function RunCard({
   run,
   stale,
   mate,
-  inMateMode,
 }: {
   run: MateRun;
   stale: boolean;
   /** The current mate line in the answer's place, in Mate mode. */
   mate?: { path: PointDto[]; end: MateEndDto };
-  inMateMode?: boolean;
 }) {
   const { query, answer } = run;
   const found =
@@ -437,11 +433,7 @@ function RunCard({
     run.elapsedMs > 0 ? Math.round((run.nodes * 1000) / run.elapsedMs) : 0;
   return (
     <Card
-      className={cn(
-        "gap-3 py-4 shadow-none",
-        stale && "opacity-60",
-        inMateMode && "border-purple-500/40",
-      )}
+      className={cn("gap-3 py-4 shadow-none", stale && "opacity-60")}
     >
       {/* Each part on a line of its own, so that a narrow column does not
           break them. */}
@@ -449,16 +441,7 @@ function RunCard({
         <CardTitle>
           {solveModeLabel(query.mode)} for {query.attacker}
         </CardTitle>
-        <span
-          className={cn(
-            "text-sm",
-            found
-              ? "text-emerald-600 dark:text-emerald-400"
-              : "text-muted-foreground",
-          )}
-        >
-          {status}
-        </span>
+        <span className="text-sm text-muted-foreground">{status}</span>
         {stale && (
           <span className="text-xs text-muted-foreground">
             earlier position (move {run.ply})
