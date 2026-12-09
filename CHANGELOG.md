@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.13](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.12...v0.1.13) - 2026-12-09
+
+### Other
+
+- Redesign Mate tab UI: split layout with parameters dialog ([#39](https://github.com/renju-note/quintet-ai-gui/pull/39))
+- Implement Mate mode for interactive mate line exploration ([#38](https://github.com/renju-note/quintet-ai-gui/pull/38))
+- Allow unseparated and lowercase move notation in records ([#37](https://github.com/renju-note/quintet-ai-gui/pull/37))
+- update Cargo.lock dependencies
+
 ## [0.1.12](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.11...v0.1.12) - 2026-12-08
 
 ### Other
