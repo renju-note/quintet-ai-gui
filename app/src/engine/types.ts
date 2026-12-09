@@ -142,6 +142,8 @@ export interface MateQueryDto {
   timeMs: number | null;
   /** The mate proven at the smallest limit, at the cost of further searches. */
   shortest: boolean;
+  /** Only the mates that start with this attacker's move; none for any. */
+  first?: PointDto | null;
 }
 
 /** A finished quintet call, kept with the position it was asked on. */

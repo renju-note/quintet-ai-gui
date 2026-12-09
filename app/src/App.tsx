@@ -506,16 +506,18 @@ export function App() {
     [client, handleReport, players],
   );
 
-  /** Asks quintet `query` on the board's position; the answer goes to
-   * `onMate`. */
+  /** Asks quintet `query` on the board's position, or on the position after
+   * `moves` when given; the answer goes to `onMate`. */
   const startMateCall = useCallback(
     async (
       query: MateQueryDto,
       onMate: NonNullable<ThinkingState["onMate"]>,
       deviation = false,
+      moves?: PointDto[],
     ) => {
       const g = gameRef.current;
-      if (g.outcome !== null) return;
+      if (moves === undefined && g.outcome !== null) return;
+      const asked = moves ?? g.moves;
       const seq = ++searchSeqRef.current;
       const nextThinking: ThinkingState = {
         seq,
@@ -524,7 +526,7 @@ export function App() {
         engine: "quintet",
         ply: g.ply,
         turn: g.turn,
-        moves: [...g.moves],
+        moves: [...asked],
         autoPlay: false,
         timeMs: null,
         holdMove: false,
@@ -534,7 +536,7 @@ export function App() {
       thinkingRef.current = nextThinking;
       setThinking(nextThinking);
       try {
-        await client.startMate({ moves: g.moves, query }, (report) =>
+        await client.startMate({ moves: asked, query }, (report) =>
           handleReport(seq, report),
         );
       } catch (err) {
@@ -606,9 +608,10 @@ export function App() {
     [client, setMateMode, stopSearch],
   );
 
-  /** A move on the board in Mate mode: on the mate line, it walks the line;
-   * the defender's move off it asks the solver for the mate that follows;
-   * the attacker's move off it is taken back. */
+  /** A move on the board in Mate mode: on the mate line, it walks the line.
+   * Off it, the solver is asked for the mate that follows the defender's
+   * move, or that starts with the attacker's; the line is updated from there
+   * when there is one, and the move taken back when there is none. */
   const playInMateMode = useCallback(
     async (p: PointDto) => {
       const line = mateLineRef.current;
@@ -621,10 +624,8 @@ export function App() {
         await mateGoto(line, step + 1);
         return;
       }
-      if (step % 2 === 0) {
-        toast("Off the mate line: the attacker's move is taken back");
-        return;
-      }
+      const attacking = step % 2 === 0;
+      const before = [...gameRef.current.moves];
       let next: GameSnapshotDto;
       try {
         next = await client.playMove(gameRef.current.moves, p.x, p.y);
@@ -636,29 +637,42 @@ export function App() {
       gameRef.current = next;
       setGame(next);
       setStatus("");
+      // The attacker's move: the mates that start with it, on the position
+      // before it. The defender's: any mate after it.
+      const query: MateQueryDto = {
+        ...line.run.query,
+        first: attacking ? p : null,
+      };
       void startMateCall(
-        line.run.query,
+        query,
         (report) => {
           if (mateLineRef.current !== line || !mateModeRef.current) return;
           if (report.answer.status === "found") {
+            const rest = attacking
+              ? report.answer.path
+              : [p, ...report.answer.path];
             const updated: MateLine = {
               ...line,
-              path: [...line.path.slice(0, step), p, ...report.answer.path],
+              path: [...line.path.slice(0, step), ...rest],
               end: report.answer.end,
             };
             setMateLine(updated);
             void mateGoto(updated, step + 1);
           } else {
-            toast.error("No mate found after the move", {
-              description:
-                report.answer.status === "unknown"
-                  ? "The budget ran out; the move is taken back"
-                  : "The move is taken back",
-            });
+            toast.error(
+              attacking ? "No mate starts with the move" : "No mate found after the move",
+              {
+                description:
+                  report.answer.status === "unknown"
+                    ? "The budget ran out; the move is taken back"
+                    : "The move is taken back",
+              },
+            );
             void mateGoto(line, step);
           }
         },
         true,
+        attacking ? before : undefined,
       );
     },
     [client, mateGoto, setMateLine, startMateCall],
