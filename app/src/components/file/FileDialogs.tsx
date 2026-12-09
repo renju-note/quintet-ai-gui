@@ -33,7 +33,7 @@ export function PasteMovesDialog({
         <DialogHeader>
           <DialogTitle>Paste moves</DialogTitle>
           <DialogDescription>
-            Moves such as H8,I9,G7,… or TSV lines of games.
+            Moves such as H8,I9,G7,… or h8i9g7…, or TSV lines of games.
           </DialogDescription>
         </DialogHeader>
         <Textarea
