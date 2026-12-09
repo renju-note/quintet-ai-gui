@@ -493,6 +493,10 @@ function RunCard({
             query.maxNodes === null ? "none" : query.maxNodes.toLocaleString()
           }
         />
+        <Stat
+          label="drop redundant four"
+          value={query.dropRedundantFour ? "on" : "off"}
+        />
       </CardContent>
     </Card>
   );
@@ -502,8 +506,9 @@ function RunCard({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-2 font-mono text-xs">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="min-w-0 text-right break-words">{value}</span>
+      {/* A long name wraps; the value keeps whole. */}
+      <span className="min-w-0 text-muted-foreground">{label}</span>
+      <span className="shrink-0 text-right whitespace-nowrap">{value}</span>
     </div>
   );
 }
