@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import {
   DEFAULT_MATE_FORM,
   MatePanel,
+  MateParams,
   mateQueryOf,
   type MateForm,
 } from "@/components/analysis/MatePanel";
@@ -176,6 +177,7 @@ export function App() {
   /** The Mate tab shows the whole mate line on the board, or only its next
    * move. */
   const [showMateLine, setShowMateLine] = useState(true);
+  const [mateSettingsOpen, setMateSettingsOpen] = useState(false);
   const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
@@ -1259,6 +1261,7 @@ export function App() {
                             setMateForm((f) => ({ ...f, mode })),
                           showLine: showMateLine,
                           onToggleShowLine: () => setShowMateLine((v) => !v),
+                          onOpenSettings: () => setMateSettingsOpen(true),
                           canSolve: solveBlocked === null,
                           solving: thinking?.kind === "mate",
                           solveBlocked,
@@ -1381,7 +1384,6 @@ export function App() {
                         : null
                     }
                     currentKey={currentKey}
-                    onChangeForm={setMateForm}
                   />
                 </TabsContent>
 
@@ -1434,6 +1436,27 @@ export function App() {
                 idx === 0 ? [next, prev[1]] : [prev[0], next],
               )
             }
+          />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={mateSettingsOpen} onOpenChange={setMateSettingsOpen}>
+        <DialogContent
+          aria-describedby={undefined}
+          // Focus the dialog itself, as Settings does: focusing its first
+          // button would pop up the button's tooltip.
+          onOpenAutoFocus={(e) => {
+            e.preventDefault();
+            (e.currentTarget as HTMLElement).focus();
+          }}
+          className="w-auto outline-none sm:max-w-sm"
+        >
+          <DialogHeader className="text-left">
+            <DialogTitle>Mate solver</DialogTitle>
+          </DialogHeader>
+          <MateParams
+            form={mateForm}
+            turn={game.turn}
+            onChangeForm={setMateForm}
           />
         </DialogContent>
       </Dialog>

@@ -93,11 +93,10 @@ export interface MatePanelProps {
    * moves the board has gone past its base. */
   line: { line: MateLine; step: number } | null;
   currentKey: string;
-  onChangeForm: (form: MateForm) => void;
 }
 
-/** The Mate tab, in two columns: the latest answer's card above the solver's
- * parameters, and the mate's moves. The mode, Solve and Stop are below the
+/** The Mate tab, in two columns: the latest answer's card, and the mate's
+ * moves. The mode, the solver's settings, Solve and Stop are below the
  * board. */
 export function MatePanel({
   form,
@@ -106,7 +105,6 @@ export function MatePanel({
   run,
   line,
   currentKey,
-  onChangeForm,
 }: MatePanelProps) {
   const query = mateQueryOf(form, turn);
 
@@ -148,7 +146,6 @@ export function MatePanel({
     <div className="grid grid-cols-[minmax(0,3fr)_minmax(0,2fr)] gap-6 pt-1">
       <div className="flex flex-col gap-4">
         {card}
-        <ParamsSection form={form} onChangeForm={onChangeForm} />
         {runningSec !== null && (
           <p className="text-sm text-muted-foreground">
             solving… {runningSec.toFixed(1)} s
@@ -157,23 +154,18 @@ export function MatePanel({
         {typeof query === "string" && (
           <p className="text-sm text-destructive">{query}</p>
         )}
+        {line === null && run === null && runningSec === null && (
+          <p className="text-sm text-muted-foreground">
+            Solve below the board asks quintet&apos;s mate solver directly for
+            the side to move. A mate found starts Mate mode: the arrows and
+            Play walk its moves, and a move off it on the board is solved
+            again.
+          </p>
+        )}
       </div>
 
       <div className="min-w-0">
-        {moves !== null ? (
-          <MateMovesTable {...moves} />
-        ) : (
-          line === null &&
-          run === null &&
-          runningSec === null && (
-            <p className="text-sm text-muted-foreground">
-              Solve below the board asks quintet&apos;s mate solver directly
-              for the side to move. A mate found starts Mate mode: the arrows
-              and Play walk its moves, and a move off it on the board is
-              solved again.
-            </p>
-          )
-        )}
+        {moves !== null && <MateMovesTable {...moves} />}
       </div>
     </div>
   );
@@ -205,14 +197,18 @@ type ParamRow = {
     }
 );
 
-/** The solver's parameters, laid out like the Settings' Parameters. */
-function ParamsSection({
+/** The solver's parameters, laid out like the Settings' Parameters; shown in
+ * a dialog from the toolbar. */
+export function MateParams({
   form,
+  turn,
   onChangeForm,
 }: {
   form: MateForm;
+  turn: PlayerDto;
   onChangeForm: (form: MateForm) => void;
 }) {
+  const query = mateQueryOf(form, turn);
   const set = (patch: Partial<MateForm>) => onChangeForm({ ...form, ...patch });
   const vcf = form.mode === "vcf";
   const d = DEFAULT_MATE_FORM;
@@ -340,6 +336,9 @@ function ParamsSection({
           </div>
         ))}
       </div>
+      {typeof query === "string" && (
+        <p className="text-sm text-destructive">{query}</p>
+      )}
     </section>
   );
 }

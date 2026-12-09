@@ -39,6 +39,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -79,6 +80,9 @@ const CUSTOM_PRESET = "";
 const MATE_NAV_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 /** Play's colours, in Auto mode and in Mate mode. */
+/** The mate line's toggle when on: purple, like the arrows in Mate mode. */
+const MATE_TOGGLE_ON_CLASS =
+  "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
 const STOP_CLASS =
   "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30";
@@ -98,6 +102,8 @@ export interface MateControls {
   /** The whole mate line on the board, or only its next move. */
   showLine: boolean;
   onToggleShowLine: () => void;
+  /** Opens the solver's parameters. */
+  onOpenSettings: () => void;
   /** The Mate tab's settings are valid and nothing runs. */
   canSolve: boolean;
   /** The solver is running: Stop is shown. */
@@ -129,8 +135,9 @@ export interface BoardControlsProps {
   preset: PresetDto | null;
   overlay: BoardOverlay;
   /** In the Mate tab: Solve (or Stop while it runs) takes Start's place, the
-   * mode menu the preset menu's, and the mate line's toggle the overlay
-   * menu's, the engine and its overlay being unused there. */
+   * mode menu the preset menu's, and the mate line's toggle and the solver's
+   * settings the overlay menu's, the engine and its overlay being unused
+   * there. */
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
@@ -635,27 +642,36 @@ export function BoardControls({
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
             {mate !== null ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant={mate.showLine ? "secondary" : "outline"}
-                    className={cn(
-                      "max-w-full",
-                      mate.showLine && "ring-1 ring-border",
-                    )}
-                    aria-pressed={mate.showLine}
-                    onClick={mate.onToggleShowLine}
-                  >
-                    <ListOrdered />
-                    <span className="truncate">Mate line</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {mate.showLine
-                    ? "The whole mate line on the board; click for its next move only"
-                    : "The mate line's next move on the board; click for the whole line"}
-                </TooltipContent>
-              </Tooltip>
+              <div className="flex items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* A span keeps the tooltip's data-state off the toggle,
+                        whose own data-state="on" colours it. */}
+                    <span className="flex">
+                      <Toggle
+                        variant="outline"
+                        className={MATE_TOGGLE_ON_CLASS}
+                        aria-label="Mate line"
+                        pressed={mate.showLine}
+                        onPressedChange={mate.onToggleShowLine}
+                      >
+                        <ListOrdered />
+                      </Toggle>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {mate.showLine
+                      ? "Mate line: the whole line on the board"
+                      : "Mate line: only its next move on the board"}
+                  </TooltipContent>
+                </Tooltip>
+                <IconButton
+                  label="Mate solver settings"
+                  onClick={mate.onOpenSettings}
+                >
+                  <SlidersHorizontal />
+                </IconButton>
+              </div>
             ) : (
               <DropdownMenu>
                 <Tooltip>
