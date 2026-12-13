@@ -6,6 +6,7 @@
 //! Like quintet, this crate stays `wasm32-unknown-unknown` compatible: no
 //! threads, filesystem, or `std::time`.
 
+pub mod database;
 pub mod game;
 pub mod mate;
 pub mod protocol;

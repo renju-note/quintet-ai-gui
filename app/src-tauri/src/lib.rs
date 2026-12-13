@@ -8,6 +8,9 @@ mod external;
 mod process;
 mod worker;
 
+use quintet_ai_app_core::database::{
+    Database, DatabaseGameDto, DatabaseInfoDto, DatabaseQueryDto, DatabaseSearchDto,
+};
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
 use quintet_ai_app_core::protocol::{
@@ -17,7 +20,7 @@ use quintet_ai_app_core::record::{self, Record};
 use quintet_ai_protocol::Hello;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::State;
 use tauri::ipc::Channel;
@@ -38,6 +41,8 @@ struct AppState {
     /// The bundled engine's command and its answer to `QAI HELLO`.
     sidecar: String,
     hello: Result<Hello, String>,
+    /// The games database the user opened.
+    database: Mutex<Option<Arc<Database>>>,
     startup: StartupArgs,
 }
 
@@ -54,6 +59,7 @@ pub fn run() {
         sidecar,
         hello,
         startup,
+        database: Mutex::new(None),
     };
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -72,6 +78,11 @@ pub fn run() {
             start_search,
             start_mate,
             stop_search,
+            database_open,
+            database_load,
+            database_search,
+            database_game,
+            database_close,
         ])
         .run(tauri::generate_context!())
         .expect("error while running quintet-ai");
@@ -229,6 +240,77 @@ fn start_mate(
 fn stop_search(state: State<'_, AppState>) -> Result<(), String> {
     let mut worker = state.worker.lock().map_err(|e| e.to_string())?;
     worker.stop();
+    Ok(())
+}
+
+/// Opens the RIF file at `path` (gzip-compressed or not) as the games
+/// database, in place of any other.
+#[tauri::command]
+async fn database_open(
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<DatabaseInfoDto, String> {
+    let bytes = std::fs::read(&path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    replace_database(&state, bytes).await
+}
+
+/// Opens a RIF file's bytes, sent as the request's raw body, as the games
+/// database: where there is no path to read (the browser's file picker).
+#[tauri::command]
+async fn database_load(
+    state: State<'_, AppState>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<DatabaseInfoDto, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("the file's bytes were expected".into());
+    };
+    replace_database(&state, bytes.clone()).await
+}
+
+async fn replace_database(state: &AppState, bytes: Vec<u8>) -> Result<DatabaseInfoDto, String> {
+    // The old database goes first, so that both are never in memory.
+    *state.database.lock().map_err(|e| e.to_string())? = None;
+    let db = tauri::async_runtime::spawn_blocking(move || Database::load(&bytes))
+        .await
+        .map_err(|e| e.to_string())??;
+    let info = db.info();
+    *state.database.lock().map_err(|e| e.to_string())? = Some(Arc::new(db));
+    Ok(info)
+}
+
+fn current_database(state: &AppState) -> Result<Arc<Database>, String> {
+    state
+        .database
+        .lock()
+        .map_err(|e| e.to_string())?
+        .clone()
+        .ok_or_else(|| "no database is open".into())
+}
+
+#[tauri::command]
+async fn database_search(
+    state: State<'_, AppState>,
+    query: DatabaseQueryDto,
+) -> Result<DatabaseSearchDto, String> {
+    let db = current_database(&state)?;
+    tauri::async_runtime::spawn_blocking(move || db.search(&query))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn database_game(
+    state: State<'_, AppState>,
+    index: u32,
+    position: Option<Vec<PointDto>>,
+) -> Result<DatabaseGameDto, String> {
+    let db = current_database(&state)?;
+    db.game(index, position.as_deref())
+}
+
+#[tauri::command]
+fn database_close(state: State<'_, AppState>) -> Result<(), String> {
+    *state.database.lock().map_err(|e| e.to_string())? = None;
     Ok(())
 }
 

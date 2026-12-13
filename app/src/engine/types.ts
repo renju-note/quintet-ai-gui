@@ -904,3 +904,138 @@ function bestMoveMarks(
     },
   ];
 }
+
+/** A game's result in the games database (`crates/app-core/src/database`). */
+export type GameResultDto = "black" | "white" | "draw" | "unknown";
+
+export interface DatabaseRuleDto {
+  id: number;
+  name: string;
+  /** RenjuNet's: 1 for Renju's opening rules, 2 for Gomoku's. */
+  category: number;
+  games: number;
+}
+
+/** What the games database holds, once opened. */
+export interface DatabaseInfoDto {
+  /** The file's own date. */
+  date: string;
+  games: number;
+  players: number;
+  tournaments: number;
+  /** The positions indexed. */
+  positions: number;
+  /** Games cut short at a point played twice. */
+  truncated: number;
+  /** Games left out. */
+  skipped: number;
+  rules: DatabaseRuleDto[];
+}
+
+/** A search of the games database: every condition given must hold. */
+export interface DatabaseQueryDto {
+  /** The games that reach this position, in any order and orientation. */
+  position: PointDto[] | null;
+  black: string;
+  white: string;
+  /** `black` and `white` may be either colour. */
+  ignoreColors: boolean;
+  tournament: string;
+  yearFrom: number | null;
+  yearTo: number | null;
+  /** Any of these rules; empty for any. */
+  rules: number[];
+  result: GameResultDto | null;
+  offset: number;
+  limit: number;
+}
+
+export interface DatabaseNextMoveDto {
+  point: PointDto;
+  games: number;
+  blackWins: number;
+  whiteWins: number;
+  draws: number;
+}
+
+export interface DatabaseGameRowDto {
+  index: number;
+  /** RenjuNet's id. */
+  id: number;
+  black: string;
+  white: string;
+  tournament: string;
+  round: string;
+  date: string;
+  rule: string;
+  result: GameResultDto;
+  moves: number;
+  /** With a position: the game's next move in it. */
+  next: PointDto | null;
+}
+
+export interface DatabaseSearchDto {
+  total: number;
+  blackWins: number;
+  whiteWins: number;
+  draws: number;
+  /** The page asked for, newest first. */
+  games: DatabaseGameRowDto[];
+  /** With a position: the moves played next, most played first. */
+  nextMoves: DatabaseNextMoveDto[];
+  /** With a position: the games found that end in it. */
+  ended: number;
+}
+
+/** One game of the database, its moves ready for the board. */
+export interface DatabaseGameDto {
+  row: DatabaseGameRowDto;
+  label: string;
+  /** Turned to the orientation of the position asked with; up to the
+   * first illegal move, if any. */
+  moves: PointDto[];
+  /** The ply of the position asked with, else the end. */
+  ply: number;
+  /** The first illegal move's number, when the moves stop before it. */
+  illegalAt: number | null;
+  opening: string;
+  alt: string;
+  swap: string;
+  blackTime: number | null;
+  whiteTime: number | null;
+  info: string;
+}
+
+/** The share of `part` in `total`, as a whole percentage. */
+export function percent(part: number, total: number): string {
+  return total > 0 ? `${Math.round((100 * part) / total)}%` : "–";
+}
+
+/** A count in at most three characters: `987`, `12k`. */
+export function compactCount(n: number): string {
+  if (n < 1000) return String(n);
+  if (n < 10_000) return `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return `${Math.round(n / 1000)}k`;
+}
+
+/** The games database's next moves as board marks: the number of games,
+ * and the side to move's score (a draw half a win). */
+export function databaseMarks(
+  nextMoves: DatabaseNextMoveDto[],
+  turn: PlayerDto,
+): BoardMark[] {
+  const strength = makeStrengthFn(nextMoves.map((m) => Math.sqrt(m.games)));
+  return nextMoves.map((m) => {
+    const wins = turn === "black" ? m.blackWins : m.whiteWins;
+    const decided = m.blackWins + m.whiteWins + m.draws;
+    return {
+      point: m.point,
+      player: turn,
+      text: compactCount(m.games),
+      sub: decided > 0 ? percent(wins + m.draws / 2, decided) : "",
+      strength: strength(Math.sqrt(m.games)),
+      size: 1.0,
+      dot: false,
+    };
+  });
+}

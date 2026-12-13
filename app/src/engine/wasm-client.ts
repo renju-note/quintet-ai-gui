@@ -1,5 +1,9 @@
 import type { EngineClient, MateParams, SearchParams } from "./client";
 import type {
+  DatabaseGameDto,
+  DatabaseInfoDto,
+  DatabaseQueryDto,
+  DatabaseSearchDto,
   EngineParamDto,
   EngineReportDto,
   GameSnapshotDto,
@@ -29,11 +33,14 @@ type WorkerResponse =
  *   asks the engine for its parameters and presets (`QAI HELLO`).
  * - `searchWorker`: dedicated to CPU-bound search / mate jobs; stopping a
  *   search terminates and respawns it for immediate cancellation.
+ * - `databaseWorker`, once a games database is opened: holds it, so that
+ *   its searches wait for neither of the others.
  */
 export class WasmEngineClient implements EngineClient {
   readonly isNative = false;
   private stateWorker: Worker;
   private searchWorker: Worker;
+  private databaseWorker: Worker | null = null;
   private nextReqId = 1;
   private nextJobId = 1;
   private pending = new Map<number, PendingReply>();
@@ -77,15 +84,59 @@ export class WasmEngineClient implements EngineClient {
     return worker;
   }
 
-  private call<T>(worker: Worker, payload: Record<string, unknown>): Promise<T> {
+  private call<T>(
+    worker: Worker,
+    payload: Record<string, unknown>,
+    transfer: Transferable[] = [],
+  ): Promise<T> {
     const reqId = this.nextReqId++;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(reqId, {
         resolve: resolve as (v: unknown) => void,
         reject,
       });
-      worker.postMessage({ reqId, ...payload });
+      worker.postMessage({ reqId, ...payload }, transfer);
     });
+  }
+
+  loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto> {
+    // A fresh worker: the old database's memory goes with the old one.
+    this.databaseWorker?.terminate();
+    this.databaseWorker = this.spawnWorker();
+    return this.call<DatabaseInfoDto>(
+      this.databaseWorker,
+      { op: "databaseLoad", bytes },
+      [bytes],
+    );
+  }
+
+  searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto> {
+    if (!this.databaseWorker) {
+      return Promise.reject(new Error("no database is open"));
+    }
+    return this.call<DatabaseSearchDto>(this.databaseWorker, {
+      op: "databaseSearch",
+      query,
+    });
+  }
+
+  databaseGame(
+    index: number,
+    position: PointDto[] | null,
+  ): Promise<DatabaseGameDto> {
+    if (!this.databaseWorker) {
+      return Promise.reject(new Error("no database is open"));
+    }
+    return this.call<DatabaseGameDto>(this.databaseWorker, {
+      op: "databaseGame",
+      index,
+      position,
+    });
+  }
+
+  async closeDatabase(): Promise<void> {
+    this.databaseWorker?.terminate();
+    this.databaseWorker = null;
   }
 
   async getStartupArgs(): Promise<StartupArgsDto> {
