@@ -93,12 +93,19 @@ function posY(y: number): number {
   return CELL + (BOARD_SIZE - 1 - y) * CELL;
 }
 
-/** The colours of a pie mark's results: Black's wins in the blue, and
- * White's in the green, of the marks' halos; draws grey. */
+/** The marks' halos (the Engine's candidates' backgrounds): blue for
+ * Black's moves, green for White's. */
+const HALO_RGB: Record<PlayerDto, string> = {
+  black: "96, 168, 255",
+  white: "96, 208, 128",
+};
+
+/** The colours of a pie mark's results: Black's wins and White's in the
+ * halos' colours; draws grey. */
 const PIE_COLORS = {
-  black: "rgb(80, 150, 240)",
+  black: `rgb(${HALO_RGB.black})`,
   draw: "rgb(150, 150, 150)",
-  white: "rgb(80, 190, 110)",
+  white: `rgb(${HALO_RGB.white})`,
 } as const;
 
 /** The point at `turn` (a fraction of a turn, clockwise from the top) on
@@ -352,10 +359,7 @@ export function BoardView({
         {marks.map((m) => {
           if (m.strength === null) return null;
           const alpha = 0.3 + 0.7 * m.strength;
-          const fill =
-            m.player === "black"
-              ? `rgba(96, 168, 255, ${alpha.toFixed(3)})`
-              : `rgba(96, 208, 128, ${alpha.toFixed(3)})`;
+          const fill = `rgba(${HALO_RGB[m.player]}, ${alpha.toFixed(3)})`;
           const r = m.dot ? DOT_RADIUS : CELL * 0.5 * m.size;
           return (
             <circle
