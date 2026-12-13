@@ -62,7 +62,11 @@ export interface EngineClient {
     info: DatabaseInfoDto;
     /** The file's name. */
     name: string;
+    path: string;
   } | null>;
+  /** Opens the RIF file at `path` as the games database: the one opened
+   * last, again. Only on the desktop app. */
+  openDatabasePath?: (path: string) => Promise<DatabaseInfoDto>;
   /** Opens a RIF file's bytes (gzip-compressed or not) as the games
    * database, in place of any other. */
   loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto>;

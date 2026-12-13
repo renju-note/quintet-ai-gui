@@ -72,7 +72,8 @@ export function DatabasePanel(props: DatabasePanelProps) {
           Open a RIF file, the XML games database of RenjuNet (
           <code>.rif</code>, or <code>.rif.gz</code> as downloaded), to search
           its games by player, tournament, year, rule and result, and by the
-          position on the board. The file is read on this device only.
+          position on the board. The file is read on this device only, and
+          opened again at the next start until you close it.
         </p>
         <Button size="sm" onClick={props.onOpen} disabled={props.opening}>
           {props.opening ? (
@@ -120,6 +121,7 @@ function Header(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
         variant="ghost"
         onClick={props.onClose}
         aria-label="Close the database"
+        title="Close, and do not open it at the next start"
       >
         <X />
       </Button>
