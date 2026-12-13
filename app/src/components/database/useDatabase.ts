@@ -8,6 +8,13 @@ import type {
   GameResultDto,
   PointDto,
 } from "@/engine/types";
+import {
+  forgetDatabase,
+  rememberFile,
+  rememberPath,
+  rememberedDatabase,
+  rememberedFile,
+} from "./remembered";
 
 /** The rules a search keeps: all, RenjuNet's categories, or one rule's id. */
 export type RuleFilter = "all" | "renju" | "gomoku" | `${number}`;
@@ -173,22 +180,60 @@ export function useDatabase(
       );
   }, [client, query, result]);
 
-  const opened = useCallback((next: DatabaseInfoDto, fileName: string) => {
-    seq.current++;
-    setResult(null);
-    setResultKey(null);
-    setInfo(next);
-    setName(fileName);
-    toast.success("Opened the games database", {
-      description: `${fileName}: ${next.games.toLocaleString()} games`,
-    });
-  }, []);
+  const opened = useCallback(
+    (next: DatabaseInfoDto, fileName: string, again = false) => {
+      seq.current++;
+      setResult(null);
+      setResultKey(null);
+      setInfo(next);
+      setName(fileName);
+      toast.success(
+        again ? "Opened the last games database" : "Opened the games database",
+        { description: `${fileName}: ${next.games.toLocaleString()} games` },
+      );
+    },
+    [],
+  );
+
+  /** Whether the database opened last has been opened again, or tried. */
+  const reopened = useRef(false);
+  useEffect(() => {
+    if (!active || reopened.current || info !== null || opening) return;
+    reopened.current = true;
+    const last = rememberedDatabase();
+    if (last === null) return;
+    setOpening(true);
+    (async () => {
+      if (last.kind === "path") {
+        if (!client.openDatabasePath) throw new Error("cannot read a path here");
+        return client.openDatabasePath(last.path);
+      }
+      const bytes = await rememberedFile();
+      if (bytes === null) throw new Error("the kept file is gone");
+      return client.loadDatabase(bytes);
+    })()
+      .then((next) => opened(next, last.name, true))
+      .catch((err) => {
+        void forgetDatabase();
+        toast.error("Could not open the last games database", {
+          description: `${last.name}: ${errorText(err)}`,
+        });
+      })
+      .finally(() => setOpening(false));
+  }, [active, client, info, opened, opening]);
 
   const openFile = useCallback(
     async (file: File) => {
       setOpening(true);
       try {
         opened(await client.loadDatabase(await file.arrayBuffer()), file.name);
+        // Kept to open again at the next start: the browser cannot read
+        // the file again by itself.
+        rememberFile(file, file.name).catch((err) =>
+          toast.warning("This database will not be opened at the next start", {
+            description: errorText(err),
+          }),
+        );
       } catch (err) {
         setInfo(null);
         toast.error("Could not open the database", { description: errorText(err) });
@@ -208,7 +253,9 @@ export function useDatabase(
     setOpening(true);
     dialog()
       .then((next) => {
-        if (next !== null) opened(next.info, next.name);
+        if (next === null) return;
+        opened(next.info, next.name);
+        void rememberPath(next.path, next.name);
       })
       .catch((err) => {
         setInfo(null);
@@ -219,6 +266,7 @@ export function useDatabase(
 
   const close = useCallback(() => {
     seq.current++;
+    void forgetDatabase();
     void client.closeDatabase();
     setInfo(null);
     setName("");

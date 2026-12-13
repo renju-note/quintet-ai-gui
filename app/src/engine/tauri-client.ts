@@ -51,7 +51,11 @@ export class TauriEngineClient implements EngineClient {
       };
   readonly openDatabaseFile = isMobile()
     ? undefined
-    : async (): Promise<{ info: DatabaseInfoDto; name: string } | null> => {
+    : async (): Promise<{
+        info: DatabaseInfoDto;
+        name: string;
+        path: string;
+      } | null> => {
         const path = await open({
           title: "Open a games database",
           multiple: false,
@@ -60,8 +64,12 @@ export class TauriEngineClient implements EngineClient {
         });
         if (typeof path !== "string") return null;
         const info = await invoke<DatabaseInfoDto>("database_open", { path });
-        return { info, name: path.split(/[\\/]/).pop() ?? path };
+        return { info, name: path.split(/[\\/]/).pop() ?? path, path };
       };
+  readonly openDatabasePath = isMobile()
+    ? undefined
+    : (path: string): Promise<DatabaseInfoDto> =>
+        invoke<DatabaseInfoDto>("database_open", { path });
   readonly saveGameFile = isMobile()
     ? undefined
     : async (moves: PointDto[], name: string): Promise<string | null> => {
