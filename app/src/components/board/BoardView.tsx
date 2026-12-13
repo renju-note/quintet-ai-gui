@@ -100,12 +100,34 @@ const HALO_RGB: Record<PlayerDto, string> = {
   white: "96, 208, 128",
 };
 
+/** A mark's own circle, over its halo: the stone colour of the player it
+ * is for. */
+const MARK_RGB: Record<PlayerDto, [number, number, number]> = {
+  black: [16, 16, 16],
+  white: [248, 248, 248],
+};
+
+/** The opacity of a mark's circle at `strength` (0 to 1). */
+function markAlpha(strength: number): number {
+  return (40 + 110 * strength) / 255;
+}
+
+/** The colour a mark for `player` shows at full strength: its circle over
+ * its opaque halo, as the Engine's best candidate looks. */
+function strongestMarkColor(player: PlayerDto): string {
+  const a = markAlpha(1);
+  const halo = HALO_RGB[player].split(",").map(Number);
+  const rgb = MARK_RGB[player].map((c, i) => Math.round(a * c + (1 - a) * halo[i]));
+  return `rgb(${rgb.join(", ")})`;
+}
+
 /** The colours of a pie mark's results: Black's wins and White's in the
- * halos' colours; draws grey. */
+ * colours of the Engine's best candidate for Black and for White; draws
+ * grey. */
 const PIE_COLORS = {
-  black: `rgb(${HALO_RGB.black})`,
+  black: strongestMarkColor("black"),
   draw: "rgb(150, 150, 150)",
-  white: `rgb(${HALO_RGB.white})`,
+  white: strongestMarkColor("white"),
 } as const;
 
 /** The point at `turn` (a fraction of a turn, clockwise from the top) on
@@ -509,14 +531,11 @@ export function BoardView({
           {marks.map((m) => {
             const cx = posX(m.point.x);
             const cy = posY(m.point.y);
-            const base =
-              m.strength === null ? 0.47 : (40 + 110 * m.strength) / 255;
+            const base = m.strength === null ? 0.47 : markAlpha(m.strength);
             // A dot is small: drawn darker to stay visible.
             const alpha = m.dot ? base + 0.25 : base;
             const isBlack = m.player === "black";
-            const fill = isBlack
-              ? `rgba(16, 16, 16, ${alpha.toFixed(3)})`
-              : `rgba(248, 248, 248, ${alpha.toFixed(3)})`;
+            const fill = `rgba(${MARK_RGB[m.player].join(", ")}, ${alpha.toFixed(3)})`;
             if (m.dot) {
               return (
                 <circle
