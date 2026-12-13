@@ -2,6 +2,10 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import type { EngineClient, MateParams, SearchParams } from "./client";
 import type {
+  DatabaseGameDto,
+  DatabaseInfoDto,
+  DatabaseQueryDto,
+  DatabaseSearchDto,
   EngineParamDto,
   EngineReportDto,
   GameSnapshotDto,
@@ -10,6 +14,11 @@ import type {
   RecordDto,
   StartupArgsDto,
 } from "./types";
+
+const DATABASE_FILTERS = [
+  { name: "RIF database", extensions: ["rif", "gz"] },
+  { name: "All files", extensions: ["*"] },
+];
 
 const GAME_FILTERS = [
   { name: "Game record", extensions: ["txt", "tsv", "psq", "renju"] },
@@ -39,6 +48,19 @@ export class TauriEngineClient implements EngineClient {
           filters: GAME_FILTERS,
         });
         return typeof path === "string" ? this.openFile(path) : null;
+      };
+  readonly openDatabaseFile = isMobile()
+    ? undefined
+    : async (): Promise<{ info: DatabaseInfoDto; name: string } | null> => {
+        const path = await open({
+          title: "Open a games database",
+          multiple: false,
+          directory: false,
+          filters: DATABASE_FILTERS,
+        });
+        if (typeof path !== "string") return null;
+        const info = await invoke<DatabaseInfoDto>("database_open", { path });
+        return { info, name: path.split(/[\\/]/).pop() ?? path };
       };
   readonly saveGameFile = isMobile()
     ? undefined
@@ -100,6 +122,26 @@ export class TauriEngineClient implements EngineClient {
 
   saveFile(path: string, moves: PointDto[]): Promise<number> {
     return invoke<number>("save_file", { path, moves });
+  }
+
+  loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto> {
+    // Sent as the request's raw body.
+    return invoke<DatabaseInfoDto>("database_load", new Uint8Array(bytes));
+  }
+
+  searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto> {
+    return invoke<DatabaseSearchDto>("database_search", { query });
+  }
+
+  databaseGame(
+    index: number,
+    position: PointDto[] | null,
+  ): Promise<DatabaseGameDto> {
+    return invoke<DatabaseGameDto>("database_game", { index, position });
+  }
+
+  closeDatabase(): Promise<void> {
+    return invoke<void>("database_close");
   }
 
   startSearch(

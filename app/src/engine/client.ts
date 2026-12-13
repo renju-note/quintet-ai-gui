@@ -1,4 +1,8 @@
 import type {
+  DatabaseGameDto,
+  DatabaseInfoDto,
+  DatabaseQueryDto,
+  DatabaseSearchDto,
   EngineKind,
   EngineParamDto,
   ParamOverrides,
@@ -51,6 +55,25 @@ export interface EngineClient {
   /** Asks for an external engine's executable with the system's file
    * dialog; `null` when cancelled. Only on the desktop app. */
   pickEngineFile?: () => Promise<string | null>;
+  /** Asks for a RIF file with the system's open dialog and opens it as the
+   * games database, or gives `null` when cancelled. Only on the desktop
+   * app; elsewhere the browser's file picker and `loadDatabase`. */
+  openDatabaseFile?: () => Promise<{
+    info: DatabaseInfoDto;
+    /** The file's name. */
+    name: string;
+  } | null>;
+  /** Opens a RIF file's bytes (gzip-compressed or not) as the games
+   * database, in place of any other. */
+  loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto>;
+  searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto>;
+  /** The database's game at `index`, turned to the orientation of
+   * `position` when given. */
+  databaseGame(
+    index: number,
+    position: PointDto[] | null,
+  ): Promise<DatabaseGameDto>;
+  closeDatabase(): Promise<void>;
   startSearch(
     params: SearchParams,
     onReport: (report: EngineReportDto) => void,

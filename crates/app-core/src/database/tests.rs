@@ -1,0 +1,372 @@
+use super::*;
+
+const RIF: &str = r#"<?xml version="1.0"?>
+<database version="1.0" date="2026-01-02">
+<!-- RenjuNet &copy; 2001 -->
+<countries>
+<country id="1" name="Japan" abbr="JPN" reversed="1" />
+<country id="2" name="Estonia" abbr="EST" reversed="0" />
+</countries>
+<rules>
+<rule id="1" name="Classic" category="1">
+<info>- The first player puts one of the 26 openings.</info>
+</rule>
+<rule id="11" name="Gomoku - Swap 2" category="2">
+<info>x</info>
+</rule>
+</rules>
+<openings>
+<opening id="16" abbr="d3" name="direct 3" />
+<opening id="27" abbr="" name="others" />
+</openings>
+<players>
+<player id="1" disp_id="1" name="Taro" surname="Yamada" country="1" city="1" gender="1" native_name="山田太郎" />
+<player id="2" disp_id="2" name="Ando" surname="O&apos;Meritee" country="2" city="1" gender="1" />
+<player id="3" disp_id="3" name="Hanako" surname="Sato" country="1" city="1" gender="2" />
+</players>
+<tournaments>
+<tournament id="10" name="Old Cup &amp; Open" country="1" city="1" year="2001" month="1" start="2001-01-05" end="2001-01-06" rule="1" rated="1" />
+<tournament id="20" name="New Cup" country="2" city="1" year="2020" month="5" start="2020-05-01" end="2020-05-02" rule="1" rated="1" />
+</tournaments>
+<games>
+<game id="1" publisher="1" tournament="10" round="1" rule="1" black="1" white="2" bresult="1" opening="16" alt="i8" swap="R">
+<move>h8 h9 j10 i9 k11</move>
+</game>
+<game id="2" publisher="1" tournament="20" round="2" rule="1" black="2" white="1" bresult="0" btime="30" wtime="25" opening="16" alt="10" swap="-">
+<move>h8 g7 f6 g9 e5</move>
+<info>time</info>
+</game>
+<game id="3" publisher="1" tournament="20" round="3" rule="11" black="3" white="1" bresult="0.5" opening="27" alt="" swap="">
+<move>j10 i9 h8 h9 l12</move>
+</game>
+<game id="4" publisher="1" tournament="10" round="4" rule="1" black="1" white="3" bresult="1" opening="27" alt="-" swap="">
+<move />
+</game>
+<game id="5" publisher="1" tournament="10" round="5" rule="1" black="1" white="3" bresult="1" opening="27" alt="-" swap="">
+<move>h8 h8 h9</move>
+</game>
+<game id="6" publisher="1" tournament="10" round="6" rule="1" black="1" white="3" bresult="1" opening="27" alt="-" swap="">
+<move>h8 z99</move>
+</game>
+</games>
+</database>
+"#;
+
+fn db() -> Database {
+    Database::load(RIF.as_bytes()).unwrap()
+}
+
+fn pts(s: &str) -> Vec<PointDto> {
+    s.split_whitespace()
+        .map(|m| PointDto::from(m.parse::<Point>().unwrap()))
+        .collect()
+}
+
+fn notation(p: &PointDto) -> String {
+    p.notation().to_lowercase()
+}
+
+fn ids(r: &DatabaseSearchDto) -> Vec<u32> {
+    r.games.iter().map(|g| g.id).collect()
+}
+
+#[test]
+fn reads_the_lists_and_games() {
+    let info = db().info();
+    assert_eq!(info.date, "2026-01-02");
+    assert_eq!((info.games, info.players, info.tournaments), (5, 3, 2));
+    assert_eq!((info.truncated, info.skipped), (1, 1));
+    // Every game's position after each of its moves: 5 + 5 + 5 + 0 + 1.
+    assert_eq!(info.positions, 16);
+    let classic = info.rules.iter().find(|r| r.id == 1).unwrap();
+    assert_eq!(
+        (classic.name.as_str(), classic.category, classic.games),
+        ("Classic", 1, 4)
+    );
+}
+
+#[test]
+fn reads_gzip_too() {
+    use std::io::Write;
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gz.write_all(RIF.as_bytes()).unwrap();
+    let bytes = gz.finish().unwrap();
+    assert_eq!(Database::load(&bytes).unwrap().info().games, 5);
+}
+
+#[test]
+fn lists_every_game_newest_first() {
+    let r = db().search(&DatabaseQueryDto::default()).unwrap();
+    assert_eq!(ids(&r), vec![3, 2, 5, 4, 1]);
+    assert_eq!((r.total, r.black_wins, r.white_wins, r.draws), (5, 3, 1, 1));
+    assert!(r.next_moves.is_empty());
+    let g = &r.games[1];
+    assert_eq!(
+        (g.black.as_str(), g.white.as_str()),
+        ("Ando O'Meritee", "Taro Yamada")
+    );
+    assert_eq!(
+        (g.tournament.as_str(), g.date.as_str()),
+        ("New Cup", "2020-05-01")
+    );
+    assert_eq!(
+        (g.rule.as_str(), g.result, g.moves),
+        ("Classic", GameResult::White, 5)
+    );
+}
+
+#[test]
+fn filters_by_players() {
+    let d = db();
+    let q = |black: &str, white: &str, ignore_colors: bool| {
+        ids(&d
+            .search(&DatabaseQueryDto {
+                black: black.into(),
+                white: white.into(),
+                ignore_colors,
+                ..Default::default()
+            })
+            .unwrap())
+    };
+    assert_eq!(q("yamada", "", false), vec![5, 4, 1]);
+    // Surname first, the native name, the country.
+    assert_eq!(q("YAMADA TARO", "", false), vec![5, 4, 1]);
+    assert_eq!(q("山田", "", false), vec![5, 4, 1]);
+    assert_eq!(q("est", "", false), vec![2]);
+    assert_eq!(q("yamada", "", true), vec![3, 2, 5, 4, 1]);
+    assert_eq!(q("yamada", "meritee", true), vec![2, 1]);
+    assert_eq!(q("meritee", "yamada", false), vec![2]);
+}
+
+#[test]
+fn filters_by_tournament_year_rule_and_result() {
+    let d = db();
+    let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());
+    assert_eq!(
+        q(DatabaseQueryDto {
+            tournament: "old cup &".into(),
+            ..Default::default()
+        }),
+        vec![5, 4, 1]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            year_from: Some(2010),
+            ..Default::default()
+        }),
+        vec![3, 2]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            year_to: Some(2010),
+            ..Default::default()
+        }),
+        vec![5, 4, 1]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            rules: vec![11],
+            ..Default::default()
+        }),
+        vec![3]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            result: Some(GameResult::Draw),
+            ..Default::default()
+        }),
+        vec![3]
+    );
+}
+
+#[test]
+fn pages() {
+    let r = db()
+        .search(&DatabaseQueryDto {
+            offset: 1,
+            limit: 2,
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(r.total, 5);
+    assert_eq!(ids(&r), vec![2, 5]);
+}
+
+#[test]
+fn finds_a_position_in_any_order_and_orientation() {
+    let d = db();
+    // Game 1 as played; game 3 by another order; game 2 turned.
+    let r = d
+        .search(&DatabaseQueryDto {
+            position: Some(pts("h8 h9 j10 i9")),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(ids(&r), vec![3, 1]);
+    assert_eq!(r.games[0].next.as_ref().map(notation), Some("l12".into()));
+    assert_eq!(r.games[1].next.as_ref().map(notation), Some("k11".into()));
+    let next: Vec<(String, usize)> = r
+        .next_moves
+        .iter()
+        .map(|m| (notation(&m.point), m.games))
+        .collect();
+    assert_eq!(next, vec![("k11".into(), 1), ("l12".into(), 1)]);
+
+    // Game 2 (h8 g7 f6 g9 e5) mirrored left to right.
+    let r = d
+        .search(&DatabaseQueryDto {
+            position: Some(pts("h8 i7 j6 i9")),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(ids(&r), vec![2]);
+    assert_eq!(r.games[0].next.as_ref().map(notation), Some("k5".into()));
+    assert_eq!((r.white_wins, r.next_moves[0].white_wins), (1, 1));
+
+    // Positions with the other colours to move are other positions.
+    let r = d
+        .search(&DatabaseQueryDto {
+            position: Some(pts("h9 h8 i9 j10")),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(r.total, 0);
+}
+
+#[test]
+fn position_and_metadata_together() {
+    let r = db()
+        .search(&DatabaseQueryDto {
+            position: Some(pts("h8")),
+            rules: vec![1],
+            ..Default::default()
+        })
+        .unwrap();
+    // Game 5 is cut to h8 and ends there; game 3 is Gomoku's.
+    assert_eq!(ids(&r), vec![2, 5, 1]);
+    assert_eq!(r.ended, 1);
+    let next: Vec<(String, usize)> = r
+        .next_moves
+        .iter()
+        .map(|m| (notation(&m.point), m.games))
+        .collect();
+    // h9 and g7 as played: other orientations of the same move are told apart.
+    assert_eq!(next, vec![("g7".into(), 1), ("h9".into(), 1)]);
+}
+
+#[test]
+fn the_empty_position_is_every_game() {
+    let r = db()
+        .search(&DatabaseQueryDto {
+            position: Some(vec![]),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(r.total, 5);
+    assert_eq!(r.ended, 1);
+    assert_eq!(r.next_moves.len(), 2);
+}
+
+#[test]
+fn bad_positions_are_errors() {
+    let d = db();
+    let q = |p| DatabaseQueryDto {
+        position: Some(p),
+        ..Default::default()
+    };
+    assert!(d.search(&q(pts("h8 h8"))).is_err());
+    assert!(d.search(&q(vec![PointDto { x: 15, y: 0 }])).is_err());
+}
+
+#[test]
+fn a_game_comes_turned_to_the_position() {
+    let d = db();
+    let row = d.search(&DatabaseQueryDto::default()).unwrap().games[1].clone();
+    assert_eq!(row.id, 2);
+    let g = d.game(row.index, Some(&pts("h8 i7 j6 i9"))).unwrap();
+    let moves: Vec<String> = g.moves.iter().map(notation).collect();
+    assert_eq!(moves, vec!["h8", "i7", "j6", "i9", "k5"]);
+    assert_eq!(g.ply, 4);
+    assert_eq!(g.illegal_at, None);
+    assert_eq!(g.label, "Ando O'Meritee vs Taro Yamada, New Cup (2)");
+    assert_eq!((g.opening.as_str(), g.info.as_str()), ("d3", "time"));
+    assert_eq!((g.black_time, g.white_time), (Some(30), Some(25)));
+
+    let plain = d.game(row.index, None).unwrap();
+    assert_eq!(
+        plain.moves.iter().map(notation).collect::<Vec<_>>()[1],
+        "g7"
+    );
+    assert_eq!(plain.ply, 5);
+    assert!(d.game(99, None).is_err());
+}
+
+#[test]
+fn a_game_stops_before_an_illegal_move() {
+    // Black's f8 g8 and h6 h7 (White's moves out of the way) make h8 a
+    // forbidden double three.
+    let rif = RIF.replace(
+        "<move>h8 g7 f6 g9 e5</move>",
+        "<move>f8 a1 g8 a3 h6 a5 h7 a7 h8 b1</move>",
+    );
+    let d = Database::load(rif.as_bytes()).unwrap();
+    let index = d.search(&DatabaseQueryDto::default()).unwrap().games[1].index;
+    let g = d.game(index, None).unwrap();
+    assert_eq!(g.moves.len(), 8);
+    assert_eq!(g.illegal_at, Some(9));
+}
+
+/// Reads a real RIF file: `RIF_FILE=path cargo test -p quintet-ai-app-core
+/// --release real_file -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_file() {
+    let path = std::env::var("RIF_FILE").expect("RIF_FILE");
+    let bytes = std::fs::read(path).unwrap();
+    let t = std::time::Instant::now();
+    let d = Database::load(&bytes).unwrap();
+    println!("load: {:?}", t.elapsed());
+    println!(
+        "{:?}",
+        DatabaseInfoDto {
+            rules: vec![],
+            ..d.info()
+        }
+    );
+    for p in ["h8", "h8 h9 j10", "h8 h9 j10 i9 i8", "h8 i9 j8 i8 i10"] {
+        let t = std::time::Instant::now();
+        let r = d
+            .search(&DatabaseQueryDto {
+                position: Some(pts(p)),
+                ..Default::default()
+            })
+            .unwrap();
+        println!(
+            "{p}: {} games ({}+{}={}) {:?}, next {:?}",
+            r.total,
+            r.black_wins,
+            r.white_wins,
+            r.draws,
+            t.elapsed(),
+            r.next_moves
+                .iter()
+                .take(5)
+                .map(|m| (notation(&m.point), m.games))
+                .collect::<Vec<_>>()
+        );
+    }
+    let t = std::time::Instant::now();
+    let r = d
+        .search(&DatabaseQueryDto {
+            black: "sushkov".into(),
+            ignore_colors: true,
+            ..Default::default()
+        })
+        .unwrap();
+    println!(
+        "sushkov: {} games {:?} {:?}",
+        r.total,
+        t.elapsed(),
+        r.games.first()
+    );
+}

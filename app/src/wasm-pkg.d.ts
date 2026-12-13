@@ -10,6 +10,13 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
     moves_json: string,
     query_json: string,
   ): string;
+  export function database_load(bytes: Uint8Array): string;
+  export function database_search(query_json: string): string;
+  export function database_game(
+    index: number,
+    position_json?: string | null,
+  ): string;
+  export function database_close(): void;
 }
 
 declare module "*/engine-pkg/quintet_ai_engine_wasm" {

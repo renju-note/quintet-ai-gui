@@ -24,12 +24,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { DatabasePanel } from "@/components/database/DatabasePanel";
+import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
 import {
   boardPresetOf,
   computeOverlayContent,
+  databaseMarks,
   engineDisplayName,
   mateFinishSegments,
   movesKey,
@@ -47,6 +50,7 @@ import {
   type PlayerDto,
   type PointDto,
   type PresetDto,
+  type DatabaseGameRowDto,
   type RecordDto,
   resultWinRate,
   type SearchResultDto,
@@ -192,6 +196,7 @@ export function App() {
   const [pasteOpen, setPasteOpen] = useState(false);
   /** The browser's file picker, for File > Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const databaseInputRef = useRef<HTMLInputElement>(null);
 
   /** Wraps the board, whose SVG Screenshot renders. */
   const boardRef = useRef<HTMLDivElement>(null);
@@ -760,12 +765,13 @@ export function App() {
     [mateGoto, navigateToPly],
   );
 
+  /** Loads a game, shown at `ply` (else its end). */
   const loadRecord = useCallback(
-    async (rec: RecordDto) => {
+    async (rec: RecordDto, ply?: number) => {
       stopAutoPlay();
       await stopSearch();
       try {
-        const next = await client.gameSnapshot(rec.moves, rec.moves.length);
+        const next = await client.gameSnapshot(rec.moves, ply ?? rec.moves.length);
         gameRef.current = next;
         setGame(next);
         setAnalyses([]);
@@ -773,7 +779,11 @@ export function App() {
         setMateLine(null);
         setMateMode(false);
         mateReturnRef.current = null;
-        setStatus(`loaded ${next.ply} moves (${rec.label})`);
+        setStatus(
+          next.ply === next.allMoves.length
+            ? `loaded ${next.ply} moves (${rec.label})`
+            : `loaded ${next.allMoves.length} moves, at move ${next.ply} (${rec.label})`,
+        );
         return next;
       } catch (err) {
         setStatus(
@@ -947,6 +957,29 @@ export function App() {
   );
 
   const currentKey = movesKey(game.moves);
+  const database = useDatabase(
+    client,
+    game.moves,
+    currentKey,
+    tab === "database",
+    () => databaseInputRef.current?.click(),
+  );
+  /** On the Database tab, the moves played next in the board's position. */
+  const databaseMarkList = useMemo(
+    () =>
+      database.filters.usePosition &&
+      database.result !== null &&
+      database.resultKey === currentKey
+        ? databaseMarks(database.result.nextMoves, game.turn)
+        : [],
+    [
+      database.filters.usePosition,
+      database.result,
+      database.resultKey,
+      currentKey,
+      game.turn,
+    ],
+  );
   /** In Mate mode, the moves the board has gone past the base, and whether
    * the solver is answering a defender's move off the line. */
   const mateStep =
@@ -974,8 +1007,10 @@ export function App() {
     }
   }, [currentKey, enterMateMode, mateLine, mateMode, tab, thinking]);
 
-  /** The Mate tab shows no overlay: only its own mate. */
-  const shownOverlay: BoardOverlay = tab === "mate" ? "none" : overlay;
+  /** The Mate tab shows no overlay: only its own mate; the Database tab
+   * only the moves played next. */
+  const shownOverlay: BoardOverlay =
+    tab === "mate" || tab === "database" ? "none" : overlay;
   const overlayContent = useMemo(
     () =>
       computeOverlayContent(
@@ -998,7 +1033,9 @@ export function App() {
             marks: [],
             lineFirst: game.turn,
           }
-        : overlayContent;
+        : tab === "database"
+          ? { line: [], marks: databaseMarkList, lineFirst: game.turn }
+          : overlayContent;
     return tab === "mate" && !showMateLine
       ? { ...content, line: content.line.slice(0, 1) }
       : content;
@@ -1008,6 +1045,7 @@ export function App() {
     mateDeviating,
     game.turn,
     overlayContent,
+    databaseMarkList,
     tab,
     showMateLine,
   ]);
@@ -1101,6 +1139,25 @@ export function App() {
       toast.success("Copied the moves");
     } catch (err) {
       toast.error("Could not copy the moves", { description: errorText(err) });
+    }
+  };
+
+  /** A game found in the database, turned to the board's orientation and
+   * shown at the board's position when the search was by position. */
+  const loadDatabaseGame = async (row: DatabaseGameRowDto) => {
+    try {
+      const g = await client.databaseGame(
+        row.index,
+        database.filters.usePosition ? game.moves : null,
+      );
+      const loaded = await loadRecord({ label: g.label, moves: g.moves }, g.ply);
+      if (loaded && g.illegalAt !== null) {
+        toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
+          description: `Move ${g.illegalAt} of this game is not legal under Renju's rules.`,
+        });
+      }
+    } catch (err) {
+      toast.error("Could not load the game", { description: errorText(err) });
     }
   };
 
@@ -1351,6 +1408,9 @@ export function App() {
                   <TabsTrigger value="session" className="w-20 flex-none">
                     Session
                   </TabsTrigger>
+                  <TabsTrigger value="database" className="w-20 flex-none">
+                    Database
+                  </TabsTrigger>
                 </TabsList>
 
                 <TabsContent
@@ -1398,6 +1458,35 @@ export function App() {
                   />
                 </TabsContent>
 
+                <TabsContent value="database" className="min-h-0 overflow-y-auto">
+                  <DatabasePanel
+                    info={database.info}
+                    name={database.name}
+                    opening={database.opening}
+                    filters={database.filters}
+                    onChangeFilters={database.setFilters}
+                    result={
+                      database.resultKey ===
+                      (database.filters.usePosition ? currentKey : null)
+                        ? database.result
+                        : null
+                    }
+                    searching={database.searching}
+                    turn={game.turn}
+                    onOpen={database.open}
+                    onClose={() => {
+                      setCandidateFocus(null);
+                      database.close();
+                    }}
+                    onPlayMove={(pt) => {
+                      setCandidateFocus(null);
+                      void applyPlayMove(pt);
+                    }}
+                    onHoverMove={setCandidateFocus}
+                    onLoadGame={(row) => void loadDatabaseGame(row)}
+                    onLoadMore={database.loadMore}
+                  />
+                </TabsContent>
               </Tabs>
 
               {status && (
@@ -1470,6 +1559,17 @@ export function App() {
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void file.text().then(loadText);
+          e.target.value = "";
+        }}
+      />
+      <input
+        ref={databaseInputRef}
+        type="file"
+        className="hidden"
+        accept=".rif,.gz,.xml,application/gzip,application/xml,text/xml"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void database.openFile(file);
           e.target.value = "";
         }}
       />

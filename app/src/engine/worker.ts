@@ -1,4 +1,5 @@
 import type {
+  DatabaseQueryDto,
   EngineReportDto,
   HelloDto,
   MateQueryDto,
@@ -22,6 +23,15 @@ type WorkerRequest =
       maxNodes: number;
       timeMs: number;
     }
+  | { reqId: number; op: "databaseLoad"; bytes: ArrayBuffer }
+  | { reqId: number; op: "databaseSearch"; query: DatabaseQueryDto }
+  | {
+      reqId: number;
+      op: "databaseGame";
+      index: number;
+      position: PointDto[] | null;
+    }
+  | { reqId: number; op: "databaseClose" }
   | {
       reqId: number;
       op: "mate";
@@ -180,6 +190,33 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
             error: err instanceof Error ? err.message : String(err),
           });
         }
+        break;
+      case "databaseLoad":
+        reply(
+          msg.reqId,
+          JSON.parse((await loadGui()).database_load(new Uint8Array(msg.bytes))),
+        );
+        break;
+      case "databaseSearch":
+        reply(
+          msg.reqId,
+          JSON.parse((await loadGui()).database_search(JSON.stringify(msg.query))),
+        );
+        break;
+      case "databaseGame":
+        reply(
+          msg.reqId,
+          JSON.parse(
+            (await loadGui()).database_game(
+              msg.index,
+              msg.position === null ? undefined : JSON.stringify(msg.position),
+            ),
+          ),
+        );
+        break;
+      case "databaseClose":
+        (await loadGui()).database_close();
+        reply(msg.reqId, null);
         break;
       case "mate": {
         reply(msg.reqId, msg.jobId);
