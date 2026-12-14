@@ -93,6 +93,123 @@ function posY(y: number): number {
   return CELL + (BOARD_SIZE - 1 - y) * CELL;
 }
 
+/** The marks' halos (the Engine's candidates' backgrounds): blue for
+ * Black's moves, green for White's. */
+const HALO_RGB: Record<PlayerDto, string> = {
+  black: "96, 168, 255",
+  white: "96, 208, 128",
+};
+
+/** A mark's own circle, over its halo: the stone colour of the player it
+ * is for. */
+const MARK_RGB: Record<PlayerDto, [number, number, number]> = {
+  black: [16, 16, 16],
+  white: [248, 248, 248],
+};
+
+/** The opacity of a mark's circle at `strength` (0 to 1). */
+function markAlpha(strength: number): number {
+  return (40 + 110 * strength) / 255;
+}
+
+/** The colour a mark for `player` shows at full strength: its circle over
+ * its opaque halo, as the Engine's best candidate looks. */
+function strongestMarkColor(player: PlayerDto): string {
+  const a = markAlpha(1);
+  const halo = HALO_RGB[player].split(",").map(Number);
+  const rgb = MARK_RGB[player].map((c, i) => Math.round(a * c + (1 - a) * halo[i]));
+  return `rgb(${rgb.join(", ")})`;
+}
+
+/** The colours of a pie mark's results: Black's wins and White's in the
+ * colours of the Engine's best candidate for Black and for White; draws
+ * grey. */
+const PIE_COLORS = {
+  black: strongestMarkColor("black"),
+  draw: "rgb(150, 150, 150)",
+  white: strongestMarkColor("white"),
+} as const;
+
+/** The point at `turn` (a fraction of a turn, clockwise from the top) on
+ * the circle of radius `r` around (`cx`, `cy`). */
+function onCircle(cx: number, cy: number, r: number, turn: number): string {
+  const a = 2 * Math.PI * turn;
+  return `${(cx + r * Math.sin(a)).toFixed(2)} ${(cy - r * Math.cos(a)).toFixed(2)}`;
+}
+
+/** A pie of results, clockwise from the top: Black's wins, draws, White's
+ * wins; with `text` (a number of games) in the middle when it fits. */
+function PieMark({
+  cx,
+  cy,
+  r,
+  pie,
+  text,
+}: {
+  cx: number;
+  cy: number;
+  r: number;
+  pie: { black: number; draw: number; white: number };
+  text: string;
+}) {
+  const total = pie.black + pie.draw + pie.white;
+  const parts = (["black", "draw", "white"] as const)
+    .map((k) => ({ k, share: total > 0 ? pie[k] / total : 0 }))
+    .filter((p) => p.share > 0);
+  let from = 0;
+  const wedges = parts.map(({ k, share }) => {
+    const to = from + share;
+    const d =
+      share >= 1
+        ? null
+        : `M ${cx} ${cy} L ${onCircle(cx, cy, r, from)} A ${r} ${r} 0 ${
+            share > 0.5 ? 1 : 0
+          } 1 ${onCircle(cx, cy, r, to)} Z`;
+    from = to;
+    return d === null ? (
+      <circle key={k} cx={cx} cy={cy} r={r} fill={PIE_COLORS[k]} />
+    ) : (
+      <path key={k} d={d} fill={PIE_COLORS[k]} />
+    );
+  });
+  // Large enough for three characters.
+  const fontSize = Math.min(CELL * 0.3, r * 0.75);
+  return (
+    <g>
+      {total > 0 ? (
+        wedges
+      ) : (
+        // No result known: an empty pie.
+        <circle cx={cx} cy={cy} r={r} fill="rgba(248, 248, 248, 0.6)" />
+      )}
+      <circle
+        cx={cx}
+        cy={cy}
+        r={r}
+        fill="none"
+        stroke="rgba(16, 16, 16, 0.55)"
+        strokeWidth={1}
+      />
+      {text && r >= CELL * 0.27 && (
+        <text
+          x={cx}
+          y={cy}
+          fill="#ffffff"
+          stroke="rgba(16, 16, 16, 0.75)"
+          strokeWidth={2.4}
+          paintOrder="stroke"
+          fontSize={fontSize}
+          fontWeight={700}
+          textAnchor="middle"
+          dominantBaseline="central"
+        >
+          {text}
+        </text>
+      )}
+    </g>
+  );
+}
+
 function samePoint(a: PointDto | null, b: PointDto): boolean {
   return a !== null && a.x === b.x && a.y === b.y;
 }
@@ -264,10 +381,7 @@ export function BoardView({
         {marks.map((m) => {
           if (m.strength === null) return null;
           const alpha = 0.3 + 0.7 * m.strength;
-          const fill =
-            m.player === "black"
-              ? `rgba(96, 168, 255, ${alpha.toFixed(3)})`
-              : `rgba(96, 208, 128, ${alpha.toFixed(3)})`;
+          const fill = `rgba(${HALO_RGB[m.player]}, ${alpha.toFixed(3)})`;
           const r = m.dot ? DOT_RADIUS : CELL * 0.5 * m.size;
           return (
             <circle
@@ -417,14 +531,11 @@ export function BoardView({
           {marks.map((m) => {
             const cx = posX(m.point.x);
             const cy = posY(m.point.y);
-            const base =
-              m.strength === null ? 0.47 : (40 + 110 * m.strength) / 255;
+            const base = m.strength === null ? 0.47 : markAlpha(m.strength);
             // A dot is small: drawn darker to stay visible.
             const alpha = m.dot ? base + 0.25 : base;
             const isBlack = m.player === "black";
-            const fill = isBlack
-              ? `rgba(16, 16, 16, ${alpha.toFixed(3)})`
-              : `rgba(248, 248, 248, ${alpha.toFixed(3)})`;
+            const fill = `rgba(${MARK_RGB[m.player].join(", ")}, ${alpha.toFixed(3)})`;
             if (m.dot) {
               return (
                 <circle
@@ -437,6 +548,18 @@ export function BoardView({
               );
             }
             const r = stoneRadius * m.size;
+            if (m.pie) {
+              return (
+                <PieMark
+                  key={`mark-${m.point.x}-${m.point.y}`}
+                  cx={cx}
+                  cy={cy}
+                  r={r}
+                  pie={m.pie}
+                  text={m.text}
+                />
+              );
+            }
             const textColor = isBlack ? "#ffffff" : "#101010";
             // A rate ("1.2", "≤12.3") in the size of "12.3"; a short label
             // (a candidate's number) larger.

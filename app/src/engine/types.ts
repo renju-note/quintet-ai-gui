@@ -413,6 +413,9 @@ export interface BoardMark {
   strength: number | null;
   size: number;
   dot: boolean;
+  /** Drawn as a pie of these results, clockwise from the top: Black's
+   * wins, draws, White's wins. */
+  pie?: { black: number; draw: number; white: number };
 }
 
 export const MATE_SCORE = 30_000;
@@ -1018,24 +1021,33 @@ export function compactCount(n: number): string {
   return `${Math.round(n / 1000)}k`;
 }
 
-/** The games database's next moves as board marks: the number of games,
- * and the side to move's score (a draw half a win). */
+/** A next move played in fewer than this share of the position's games is
+ * a dot. */
+export const DATABASE_DOT_SHARE = 0.01;
+
+/** The games database's next moves as board marks: pies of their results,
+ * sized by their number of games (the most played in full size), with the
+ * number of games; a move rarely played is a dot. */
 export function databaseMarks(
   nextMoves: DatabaseNextMoveDto[],
   turn: PlayerDto,
 ): BoardMark[] {
-  const strength = makeStrengthFn(nextMoves.map((m) => Math.sqrt(m.games)));
+  const total = nextMoves.reduce((acc, m) => acc + m.games, 0);
+  const most = nextMoves.reduce((acc, m) => Math.max(acc, m.games), 0);
   return nextMoves.map((m) => {
-    const wins = turn === "black" ? m.blackWins : m.whiteWins;
-    const decided = m.blackWins + m.whiteWins + m.draws;
+    const dot = m.games < total * DATABASE_DOT_SHARE;
     return {
       point: m.point,
       player: turn,
-      text: compactCount(m.games),
-      sub: decided > 0 ? percent(wins + m.draws / 2, decided) : "",
-      strength: strength(Math.sqrt(m.games)),
-      size: 1.0,
-      dot: false,
+      text: dot ? "" : compactCount(m.games),
+      sub: "",
+      strength: null,
+      // By area: the square root of the share of the most played move's.
+      size: dot ? 1.0 : 0.45 + 0.55 * Math.sqrt(m.games / most),
+      dot,
+      pie: dot
+        ? undefined
+        : { black: m.blackWins, draw: m.draws, white: m.whiteWins },
     };
   });
 }
