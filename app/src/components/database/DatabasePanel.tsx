@@ -1,6 +1,5 @@
-import { FolderOpen, LoaderCircle, X } from "lucide-react";
+import { FolderOpen, LoaderCircle, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -20,20 +19,21 @@ import {
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import type { DatabaseFilters, RuleFilter } from "./useDatabase";
+import { conditionsText } from "./DatabaseSearchDialog";
+import type { DatabaseFilters } from "./useDatabase";
 
 export interface DatabasePanelProps {
   info: DatabaseInfoDto | null;
   name: string;
   opening: boolean;
   filters: DatabaseFilters;
-  onChangeFilters: (f: DatabaseFilters) => void;
   /** The search's result for the board's position, or for no position. */
   result: DatabaseSearchDto | null;
   searching: boolean;
   turn: PlayerDto;
   onOpen: () => void;
-  onClose: () => void;
+  /** Opens the search conditions. */
+  onOpenSearch: () => void;
   /** Plays a next move on the board. */
   onPlayMove: (p: PointDto) => void;
   /** The hovered next move, to mark on the board. */
@@ -41,11 +41,6 @@ export interface DatabasePanelProps {
   onLoadGame: (row: DatabaseGameRowDto) => void;
   onLoadMore: () => void;
 }
-
-const SELECT_CLASS =
-  "h-8 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
-const INPUT_CLASS = "h-8 md:text-sm";
 
 function resultText(r: GameResultDto): string {
   switch (r) {
@@ -60,9 +55,10 @@ function resultText(r: GameResultDto): string {
   }
 }
 
-/** The Database tab: a RIF file the user opens, searched by its games'
- * players, tournament, years, rule and result, and by the board's position,
- * with the moves played next in it. */
+/** The Database tab: the games of a RIF file the user opens that meet the
+ * search conditions (set in the toolbar's Search) and the moves played next
+ * in the board's position. The file is opened and closed in the toolbar's
+ * menu in the time control's place. */
 export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
@@ -88,141 +84,26 @@ export function DatabasePanel(props: DatabasePanelProps) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <Header {...props} info={info} />
-      <Filters {...props} info={info} />
+      <Conditions {...props} info={info} />
       <Results {...props} />
     </div>
   );
 }
 
-function Header(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
-  const { info } = props;
+/** The search conditions in one line, which opens them. */
+function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
+  const conditions = conditionsText(props.filters, props.info);
+  const text = conditions.length > 0 ? conditions.join(" · ") : "All games";
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <div className="min-w-0 flex-1 truncate">
-        <span className="font-medium">{props.name}</span>
-        <span className="text-muted-foreground">
-          {" "}
-          · {info.games.toLocaleString()} games
-          {info.date && ` · ${info.date}`}
-        </span>
-      </div>
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={props.onOpen}
-        disabled={props.opening}
-      >
-        {props.opening ? <LoaderCircle className="animate-spin" /> : <FolderOpen />}
-        Open…
-      </Button>
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={props.onClose}
-        aria-label="Close the database"
-        title="Close, and do not open it at the next start"
-      >
-        <X />
-      </Button>
-    </div>
-  );
-}
-
-function Filters(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
-  const f = props.filters;
-  const set = (patch: Partial<DatabaseFilters>) =>
-    props.onChangeFilters({ ...f, ...patch });
-  const rules = props.info.rules.filter((r) => r.games > 0);
-  return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2 text-sm min-[480px]:grid-cols-[auto_1fr_auto_1fr]">
-      <label className="col-span-2 flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={f.usePosition}
-          onChange={(e) => set({ usePosition: e.target.checked })}
-        />
-        Board position
-      </label>
-      <label className="col-span-2 flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={f.ignoreColors}
-          onChange={(e) => set({ ignoreColors: e.target.checked })}
-        />
-        Players in either colour
-      </label>
-
-      <span className="text-muted-foreground">Black</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.black}
-        placeholder="name"
-        onChange={(e) => set({ black: e.target.value })}
-      />
-      <span className="text-muted-foreground">White</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.white}
-        placeholder="name"
-        onChange={(e) => set({ white: e.target.value })}
-      />
-
-      <span className="text-muted-foreground">Event</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.tournament}
-        placeholder="tournament"
-        onChange={(e) => set({ tournament: e.target.value })}
-      />
-      <span className="text-muted-foreground">Years</span>
-      <div className="flex items-center gap-1">
-        <Input
-          className={INPUT_CLASS}
-          inputMode="numeric"
-          value={f.yearFrom}
-          placeholder="from"
-          onChange={(e) => set({ yearFrom: e.target.value })}
-        />
-        –
-        <Input
-          className={INPUT_CLASS}
-          inputMode="numeric"
-          value={f.yearTo}
-          placeholder="to"
-          onChange={(e) => set({ yearTo: e.target.value })}
-        />
-      </div>
-
-      <span className="text-muted-foreground">Rule</span>
-      <select
-        className={SELECT_CLASS}
-        value={f.rule}
-        onChange={(e) => set({ rule: e.target.value as RuleFilter })}
-      >
-        <option value="all">All rules</option>
-        <option value="renju">Renju rules</option>
-        <option value="gomoku">Gomoku rules</option>
-        {rules.map((r) => (
-          <option key={r.id} value={String(r.id)}>
-            {r.name} ({r.games.toLocaleString()})
-          </option>
-        ))}
-      </select>
-      <span className="text-muted-foreground">Result</span>
-      <select
-        className={SELECT_CLASS}
-        value={f.result}
-        onChange={(e) =>
-          set({ result: e.target.value as DatabaseFilters["result"] })
-        }
-      >
-        <option value="any">Any</option>
-        <option value="black">Black wins</option>
-        <option value="white">White wins</option>
-        <option value="draw">Draw</option>
-      </select>
-    </div>
+    <button
+      type="button"
+      className="-mx-1 flex min-w-0 items-center gap-1.5 self-start rounded-sm px-1 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+      title="Search conditions"
+      onClick={props.onOpenSearch}
+    >
+      <Search className="size-3.5 shrink-0" />
+      <span className="truncate">{text}</span>
+    </button>
   );
 }
 
