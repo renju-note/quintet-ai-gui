@@ -148,13 +148,9 @@ function Results(props: DatabasePanelProps) {
         value={props.view}
         onValueChange={(v) => props.onChangeView(v as DatabaseView)}
       >
-        <TabsList>
-          <TabsTrigger value="games" className="px-3">
-            Games
-          </TabsTrigger>
-          <TabsTrigger value="stats" className="px-3">
-            Stats
-          </TabsTrigger>
+        <TabsList className="w-full">
+          <TabsTrigger value="games">Games</TabsTrigger>
+          <TabsTrigger value="stats">Stats</TabsTrigger>
         </TabsList>
         <TabsContent value="games">
           {r.games.length > 0 ? (
@@ -177,6 +173,27 @@ function Results(props: DatabasePanelProps) {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+/** "Shotaro Tanaka" as "S. Tanaka": the first name by its initial. */
+function shortName(name: string): string {
+  const space = name.indexOf(" ");
+  if (space <= 0) return name;
+  const first = [...name.slice(0, space)][0];
+  return `${first}. ${name.slice(space + 1).trim()}`;
+}
+
+/** A player's name; in portrait, where the table is narrow, the first name
+ * by its initial. */
+function PlayerName({ name }: { name: string }) {
+  return (
+    <>
+      <span className="portrait:hidden">{name}</span>
+      <span className="hidden portrait:inline" title={name}>
+        {shortName(name)}
+      </span>
+    </>
   );
 }
 
@@ -260,8 +277,12 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <TableCell className="tabular-nums text-muted-foreground">
                   {g.date}
                 </TableCell>
-                <TableCell className="max-w-36 truncate">{g.black}</TableCell>
-                <TableCell className="max-w-36 truncate">{g.white}</TableCell>
+                <TableCell className="max-w-36 truncate">
+                  <PlayerName name={g.black} />
+                </TableCell>
+                <TableCell className="max-w-36 truncate">
+                  <PlayerName name={g.white} />
+                </TableCell>
                 <TableCell className="text-center tabular-nums">
                   {resultText(g.result)}
                 </TableCell>
