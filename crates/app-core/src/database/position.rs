@@ -45,6 +45,39 @@ const TRANSFORMS: [[u8; POINTS]; SYMMETRIES] = {
     t
 };
 
+/// The symmetries that leave the position after `moves` as it is, each
+/// stone on a stone of its own colour: the identity first.
+pub fn stabilizer(moves: &[u8]) -> Vec<usize> {
+    let mut board = [0u8; POINTS];
+    for (i, &m) in moves.iter().enumerate() {
+        board[m as usize] = 1 + (i % 2) as u8;
+    }
+    (0..SYMMETRIES)
+        .filter(|&s| {
+            moves
+                .iter()
+                .enumerate()
+                .all(|(i, &m)| board[transform(s, m) as usize] == 1 + (i % 2) as u8)
+        })
+        .collect()
+}
+
+/// Of the points the `symmetries` of a position take the move `code` to,
+/// which are the same move, the one that stands for them all, with the
+/// symmetry that takes `code` there: Black's move lowest on the board,
+/// White's highest, and then rightmost.
+pub fn representative(symmetries: &[usize], code: u8, black: bool) -> (usize, u8) {
+    let key = |c: u8| {
+        let (x, y) = (c / SIZE, c % SIZE);
+        (if black { SIZE - 1 - y } else { y }, x)
+    };
+    symmetries
+        .iter()
+        .map(|&s| (s, transform(s, code)))
+        .max_by_key(|&(_, c)| key(c))
+        .unwrap_or((0, code))
+}
+
 /// Random keys: one for each colour and point.
 const ZOBRIST: [[u64; POINTS]; 2] = {
     let mut z = [[0u64; POINTS]; 2];
@@ -154,6 +187,50 @@ pub fn orientation(game: &[u8], target: &Hashes) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_symmetries_a_position_keeps() {
+        assert_eq!(stabilizer(&[]), (0..SYMMETRIES).collect::<Vec<_>>());
+        assert_eq!(stabilizer(&[code("h8")]).len(), 8);
+        // Mirrored left to right only.
+        assert_eq!(stabilizer(&[code("h8"), code("h9")]), vec![0, 1]);
+        // The colours count: h8 h9 and h9 h8 are not the same position.
+        assert_eq!(
+            stabilizer(&[code("h8"), code("h9"), code("h7")]),
+            vec![0, 1]
+        );
+        assert_eq!(
+            stabilizer(&[code("h8"), code("g8"), code("i8")]),
+            vec![0, 2]
+        );
+    }
+
+    #[test]
+    fn the_move_that_stands_for_the_same_moves() {
+        let all: Vec<usize> = (0..SYMMETRIES).collect();
+        let rep = |m: &str, black| {
+            let (s, c) = representative(&all, code(m), black);
+            assert_eq!(transform(s, code(m)), c);
+            c
+        };
+        // White: the top, then the right.
+        for m in ["h9", "i8", "h7", "g8"] {
+            assert_eq!(rep(m, false), code("h9"));
+        }
+        for m in ["g7", "i9", "g9", "i7"] {
+            assert_eq!(rep(m, false), code("i9"));
+        }
+        // Black: the bottom, then the right.
+        for m in ["j10", "f6", "f10", "j6"] {
+            assert_eq!(rep(m, true), code("j6"));
+        }
+        for m in ["g10", "i10", "f9", "j9", "f7", "j7", "g6", "i6"] {
+            assert_eq!(rep(m, true), code("i6"));
+        }
+        // Only the symmetries given.
+        assert_eq!(representative(&[0, 1], code("g8"), false).1, code("i8"));
+        assert_eq!(representative(&[0], code("g8"), false).1, code("g8"));
+    }
 
     fn code(s: &str) -> u8 {
         super::super::point_code(s.parse().unwrap())
