@@ -27,6 +27,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DatabasePanel,
   type DatabaseView,
+  resultText,
 } from "@/components/database/DatabasePanel";
 import {
   DatabaseSearchDialog,
@@ -59,7 +60,9 @@ import {
   type MateRun,
   type PlayerDto,
   type PointDto,
+  type StoneDto,
   type PresetDto,
+  type DatabaseGameDto,
   type DatabaseGameRowDto,
   type RecordDto,
   resultWinRate,
@@ -146,6 +149,15 @@ function samePoint(a: PointDto, b: PointDto): boolean {
 
 type NavKind = "first" | "undo" | "redo" | "last";
 
+/** The stones of a game's moves, Black first. */
+function previewStones(moves: PointDto[]): StoneDto[] {
+  return moves.map((point, i) => ({
+    point,
+    player: i % 2 === 0 ? "black" : "white",
+    moveNumber: i + 1,
+  }));
+}
+
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
 
@@ -208,6 +220,16 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
   const [databaseSearchOpen, setDatabaseSearchOpen] = useState(false);
+  /** A game found, shown over the board until it is opened or let go. */
+  const [databasePreview, setDatabasePreview] =
+    useState<DatabaseGameDto | null>(null);
+  const databasePreviewSeq = useRef(0);
+  const databasePreviewRef = useRef(false);
+  databasePreviewRef.current = databasePreview !== null;
+  const closeDatabasePreview = useCallback(() => {
+    databasePreviewSeq.current++;
+    setDatabasePreview(null);
+  }, []);
   /** The moves played next, on the board in the Database tab. */
   const [showDatabaseMarks, setShowDatabaseMarks] = useState(true);
   const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
@@ -949,6 +971,11 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      // A game found is shown over the board: the board stays as it is.
+      if (databasePreviewRef.current) {
+        if (e.key === "Escape") closeDatabasePreview();
+        return;
+      }
       const kind: NavKind | null =
         e.key === "ArrowLeft"
           ? "undo"
@@ -963,7 +990,7 @@ export function App() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate]);
+  }, [navigate, closeDatabasePreview]);
 
   const currentAnalysis = useMemo(
     () => [...analyses].reverse().find((a) => a.ply === game.ply),
@@ -1113,6 +1140,7 @@ export function App() {
     if (next !== "mate" && tab === "mate") {
       void exitMateMode();
     }
+    if (next !== "database") closeDatabasePreview();
     setTab(next);
   };
 
@@ -1160,12 +1188,25 @@ export function App() {
 
   /** A game found in the database, turned to the board's orientation and
    * shown at the board's position when the search was by position. */
-  const loadDatabaseGame = async (row: DatabaseGameRowDto) => {
+  /** A game found, shown over the board, turned to the board's orientation
+   * as it would be loaded. */
+  const previewDatabaseGame = async (row: DatabaseGameRowDto) => {
+    const seq = ++databasePreviewSeq.current;
     try {
       const g = await client.databaseGame(
         row.index,
         database.filters.usePosition ? game.moves : null,
       );
+      if (seq === databasePreviewSeq.current) setDatabasePreview(g);
+    } catch (err) {
+      toast.error("Could not read the game", { description: errorText(err) });
+    }
+  };
+
+  /** The game shown over the board, put in the board's moves. */
+  const loadDatabaseGame = async (g: DatabaseGameDto) => {
+    closeDatabasePreview();
+    try {
       const loaded = await loadRecord({ label: g.label, moves: g.moves }, g.ply);
       if (loaded && g.illegalAt !== null) {
         toast.warning(`Loaded up to move ${g.illegalAt - 1}`, {
@@ -1259,14 +1300,26 @@ export function App() {
               it from the tabs: vertical beside them, horizontal above them. */}
             <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
               <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
-                <div ref={boardRef}>
+                <div ref={boardRef} className="relative">
+                  <div inert={databasePreview !== null}>
                   <BoardView
-                    stones={game.stones}
-                    lastMove={game.lastMove}
+                    stones={
+                      databasePreview
+                        ? previewStones(databasePreview.moves)
+                        : game.stones
+                    }
+                    lastMove={
+                      databasePreview
+                        ? (databasePreview.moves.at(-1) ?? null)
+                        : game.lastMove
+                    }
+                    veil={databasePreview !== null}
                     showNumbers={showNumbers}
                     boardColor={boardColor}
-                    forbiddens={showForbiddens ? game.forbiddens : []}
-                    line={line}
+                    forbiddens={
+                      showForbiddens && !databasePreview ? game.forbiddens : []
+                    }
+                    line={databasePreview ? [] : line}
                     lineFirst={lineFirst}
                     lineStart={game.ply + (lineFirst === game.turn ? 1 : 2)}
                     highlightFirst={
@@ -1274,18 +1327,19 @@ export function App() {
                       shownMateRun !== undefined ||
                       mateMode
                     }
-                    finish={mateFinish}
-                    marks={marks}
+                    finish={databasePreview ? [] : mateFinish}
+                    marks={databasePreview ? [] : marks}
                     hoverStone={
-                      humanToMove && !(mateMode && thinking !== null)
+                      !databasePreview &&
+                      humanToMove &&
+                      !(mateMode && thinking !== null)
                         ? game.turn
                         : null
                     }
                     focus={
-                      candidateFocus && {
-                        point: candidateFocus,
-                        player: game.turn,
-                      }
+                      !databasePreview && candidateFocus
+                        ? { point: candidateFocus, player: game.turn }
+                        : null
                     }
                     onPlay={(pt) =>
                       void (mateModeRef.current
@@ -1294,6 +1348,7 @@ export function App() {
                     }
                     onHoverPoint={setBoardHover}
                   />
+                  </div>
                 </div>
 
                 <BoardControls
@@ -1363,6 +1418,7 @@ export function App() {
                           opening: database.opening,
                           onOpen: database.open,
                           onClose: () => {
+                            closeDatabasePreview();
                             setCandidateFocus(null);
                             database.close();
                           },
@@ -1370,6 +1426,17 @@ export function App() {
                           searchSet: !filtersAreDefault(database.filters),
                           onResetSearch: () =>
                             database.setFilters(DEFAULT_DATABASE_FILTERS),
+                          preview: databasePreview && {
+                            label: databasePreview.label,
+                            result: resultText(databasePreview.row.result),
+                            moves: databasePreview.moves.length,
+                          },
+                          onClosePreview: closeDatabasePreview,
+                          onOpenPreview: () => {
+                            if (databasePreview) {
+                              void loadDatabaseGame(databasePreview);
+                            }
+                          },
                           showMarks: showDatabaseMarks,
                           onToggleMarks: () =>
                             setShowDatabaseMarks((v) => !v),
@@ -1523,7 +1590,8 @@ export function App() {
                       void applyPlayMove(pt);
                     }}
                     onHoverMove={setCandidateFocus}
-                    onLoadGame={(row) => void loadDatabaseGame(row)}
+                    onLoadGame={(row) => void previewDatabaseGame(row)}
+                    previewIndex={databasePreview?.row.index ?? null}
                     onLoadMore={database.loadMore}
                   />
                 </TabsContent>

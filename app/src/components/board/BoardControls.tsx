@@ -1,5 +1,6 @@
 import {
   Ban,
+  BookOpen,
   Camera,
   ChartPie,
   ChevronLeft,
@@ -136,6 +137,13 @@ export interface DatabaseControls {
   /** The moves played next are on the board. */
   showMarks: boolean;
   onToggleMarks: () => void;
+  /** A game found, shown on the board in place of the game's position:
+   * its line takes the toolbar's upper row, and Open alone the lower. */
+  preview: { label: string; result: string; moves: number } | null;
+  /** Lets the game shown go, back to the board's own. */
+  onClosePreview: () => void;
+  /** Puts the game shown in the board's moves. */
+  onOpenPreview: () => void;
 }
 
 /** Mate mode: the arrows walk the current mate line from its base, and Play
@@ -256,6 +264,10 @@ export function BoardControls({
   onSaveFile,
   onPasteMoves,
 }: BoardControlsProps) {
+  /** A game found is shown on the board: the toolbar is its line and Open. */
+  const preview = database?.preview ?? null;
+  const locked = preview !== null;
+  const lockClass = locked ? "invisible" : undefined;
   const navClass = (enabled: boolean) =>
     mateLine !== null && enabled ? MATE_NAV_CLASS : undefined;
   const startTooltip =
@@ -270,6 +282,33 @@ export function BoardControls({
   return (
     <div className="flex w-full flex-col gap-2">
       {/* Row 1: midpoint between Undo and Redo always aligns with the board center */}
+      {preview !== null && database !== null ? (
+        <div className="flex h-9 min-w-0 items-center gap-2 rounded-md border bg-muted/40 pr-1 pl-3 text-sm">
+          <span className="min-w-0 truncate" title={preview.label}>
+            {preview.label}
+          </span>
+          <span className="shrink-0 font-medium tabular-nums">
+            {preview.result}
+          </span>
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            {preview.moves} moves
+          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="ml-auto size-7 shrink-0"
+                aria-label="Close the game"
+                onClick={database.onClosePreview}
+              >
+                <X />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Back to the board (Esc)</TooltipContent>
+          </Tooltip>
+        </div>
+      ) : (
       <div className="grid grid-cols-2 items-center gap-1">
         <div className="flex items-center justify-end gap-1">
           <div className="mr-auto flex items-center gap-1">
@@ -451,10 +490,11 @@ export function BoardControls({
           </div>
         </div>
       </div>
+      )}
 
       {/* Row 2: center of the Start button (or of the Play/Stop pair) aligns with the board center */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
-        <div className="flex min-w-0 items-center justify-end gap-1">
+        <div className={cn("flex min-w-0 items-center justify-end gap-1", lockClass)} inert={locked}>
           <div className="mr-auto flex min-w-0 items-center gap-1">
             {database !== null ? (
               <DatabaseMenu database={database} />
@@ -651,6 +691,16 @@ export function BoardControls({
               <TooltipContent>Stop the engine playing</TooltipContent>
             </Tooltip>
           </div>
+        ) : database?.preview ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button className="w-28 max-sm:w-24" onClick={database.onOpenPreview}>
+                <BookOpen />
+                Open
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Put this game on the board</TooltipContent>
+          </Tooltip>
         ) : database !== null ? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -691,7 +741,7 @@ export function BoardControls({
           </Tooltip>
         )}
 
-        <div className="flex min-w-0 items-center justify-start gap-1">
+        <div className={cn("flex min-w-0 items-center justify-start gap-1", lockClass)} inert={locked}>
           <div className="ml-auto min-w-0">
             {database !== null ? (
               <div className="flex items-center gap-1">
