@@ -127,6 +127,10 @@ export interface DatabaseControls {
   onClose: () => void;
   /** Opens the search conditions. */
   onOpenSearch: () => void;
+  /** The next move played most in the board's position, if any. */
+  mostPlayed: string | null;
+  /** Plays that move. */
+  onPlayMostPlayed: () => void;
 }
 
 /** Mate mode: the arrows walk the current mate line from its base, and Play
@@ -157,7 +161,8 @@ export interface BoardControlsProps {
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
   /** In the Database tab: the database's menu takes the preset menu's
-   * place, and Search the overlay menu's. */
+   * place, Play (the next move played most) Start's, and Search the overlay
+   * menu's. */
   database: DatabaseControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
@@ -641,6 +646,28 @@ export function BoardControls({
               <TooltipContent>Stop the engine playing</TooltipContent>
             </Tooltip>
           </div>
+        ) : database !== null ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* A span keeps the tooltip while the button is disabled. */}
+              <span>
+                <Button
+                  variant="outline"
+                  className={cn("w-28 max-sm:w-24", PLAY_CLASS)}
+                  disabled={database.mostPlayed === null}
+                  onClick={database.onPlayMostPlayed}
+                >
+                  <Play className="fill-current" />
+                  Play
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {database.mostPlayed === null
+                ? "No next move in the database for this position"
+                : `Play the next move played most: ${database.mostPlayed}`}
+            </TooltipContent>
+          </Tooltip>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>

@@ -1,5 +1,6 @@
 import { FolderOpen, LoaderCircle, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -22,6 +23,9 @@ import { cn } from "@/lib/utils";
 import { conditionsText } from "./DatabaseSearchDialog";
 import type { DatabaseFilters } from "./useDatabase";
 
+/** The Database tab's tabs: the games found, or the moves played next. */
+export type DatabaseView = "games" | "stats";
+
 export interface DatabasePanelProps {
   info: DatabaseInfoDto | null;
   name: string;
@@ -34,6 +38,8 @@ export interface DatabasePanelProps {
   onOpen: () => void;
   /** Opens the search conditions. */
   onOpenSearch: () => void;
+  view: DatabaseView;
+  onChangeView: (view: DatabaseView) => void;
   /** Plays a next move on the board. */
   onPlayMove: (p: PointDto) => void;
   /** The hovered next move, to mark on the board. */
@@ -138,18 +144,50 @@ function Results(props: DatabasePanelProps) {
           </span>
         )}
       </p>
-      {props.filters.usePosition && r.nextMoves.length > 0 && (
-        <NextMoves {...props} result={r} />
-      )}
-      {r.games.length > 0 && <Games {...props} result={r} />}
+      <Tabs
+        value={props.view}
+        onValueChange={(v) => props.onChangeView(v as DatabaseView)}
+      >
+        <TabsList>
+          <TabsTrigger value="games" className="px-3">
+            Games
+          </TabsTrigger>
+          <TabsTrigger value="stats" className="px-3">
+            Stats
+          </TabsTrigger>
+        </TabsList>
+        <TabsContent value="games">
+          {r.games.length > 0 ? (
+            <Games {...props} result={r} />
+          ) : (
+            <Empty>No games</Empty>
+          )}
+        </TabsContent>
+        <TabsContent value="stats">
+          {!props.filters.usePosition ? (
+            <Empty>
+              The moves played next are counted with Board position in
+              Search.
+            </Empty>
+          ) : r.nextMoves.length > 0 ? (
+            <NextMoves {...props} result={r} />
+          ) : (
+            <Empty>No next moves</Empty>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="py-2 text-sm text-muted-foreground">{children}</p>;
 }
 
 function NextMoves(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
   const moves = props.result.nextMoves;
   return (
-    <div className="max-h-64 overflow-y-auto rounded-md border">
+    <div className="rounded-md border">
       <Table>
         <TableHeader>
           <TableRow>

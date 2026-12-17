@@ -24,7 +24,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DatabasePanel } from "@/components/database/DatabasePanel";
+import {
+  DatabasePanel,
+  type DatabaseView,
+} from "@/components/database/DatabasePanel";
 import { DatabaseSearchDialog } from "@/components/database/DatabaseSearchDialog";
 import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
@@ -37,6 +40,7 @@ import {
   engineDisplayName,
   mateFinishSegments,
   movesKey,
+  pointToNotation,
   type AnalysisState,
   type BoardOverlay,
   type EngineParamDto,
@@ -199,6 +203,7 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
   const [databaseSearchOpen, setDatabaseSearchOpen] = useState(false);
+  const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
 
   /** Wraps the board, whose SVG Screenshot renders. */
   const boardRef = useRef<HTMLDivElement>(null);
@@ -982,6 +987,14 @@ export function App() {
       game.turn,
     ],
   );
+  /** On the Database tab, the next move played most in the board's
+   * position: what the toolbar's Play plays. */
+  const databaseMostPlayed =
+    database.filters.usePosition &&
+    database.result !== null &&
+    database.resultKey === currentKey
+      ? (database.result.nextMoves[0]?.point ?? null)
+      : null;
   /** In Mate mode, the moves the board has gone past the base, and whether
    * the solver is answering a defender's move off the line. */
   const mateStep =
@@ -1353,6 +1366,14 @@ export function App() {
                             database.close();
                           },
                           onOpenSearch: () => setDatabaseSearchOpen(true),
+                          mostPlayed:
+                            databaseMostPlayed &&
+                            pointToNotation(databaseMostPlayed),
+                          onPlayMostPlayed: () => {
+                            if (databaseMostPlayed === null) return;
+                            setCandidateFocus(null);
+                            void applyPlayMove(databaseMostPlayed);
+                          },
                         }
                       : null
                   }
@@ -1497,6 +1518,8 @@ export function App() {
                     turn={game.turn}
                     onOpen={database.open}
                     onOpenSearch={() => setDatabaseSearchOpen(true)}
+                    view={databaseView}
+                    onChangeView={setDatabaseView}
                     onPlayMove={(pt) => {
                       setCandidateFocus(null);
                       void applyPlayMove(pt);
