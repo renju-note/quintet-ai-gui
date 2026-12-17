@@ -6,6 +6,7 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  Database,
   EllipsisVertical,
   Eye,
   FileIcon,
@@ -14,11 +15,13 @@ import {
   Hash,
   Infinity as NoTimeLimit,
   ListOrdered,
+  LoaderCircle,
   type LucideIcon,
   Play,
   RotateCcw,
   Route,
   Save,
+  Search,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -114,6 +117,22 @@ export interface MateControls {
   onStop: () => void;
 }
 
+/** In the Database tab, in the time control's and the overlay's places. */
+export interface DatabaseControls {
+  /** The open file's name, games and date, or `null` with none open. */
+  file: { name: string; games: number; date: string } | null;
+  /** A file is being read. */
+  opening: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  /** Opens the search conditions. */
+  onOpenSearch: () => void;
+  /** The next move played most in the board's position, if any. */
+  mostPlayed: string | null;
+  /** Plays that move. */
+  onPlayMostPlayed: () => void;
+}
+
 /** Mate mode: the arrows walk the current mate line from its base, and Play
  * and Clear take Solve's place. */
 export interface MateLineControls {
@@ -141,6 +160,10 @@ export interface BoardControlsProps {
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
+  /** In the Database tab: the database's menu takes the preset menu's
+   * place, Play (the next move played most) Start's, and Search the overlay
+   * menu's. */
+  database: DatabaseControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
   /** The colours the engine plays after Start (not set to Manual). */
@@ -204,6 +227,7 @@ export function BoardControls({
   overlay,
   mate,
   mateLine,
+  database,
   autoPlaying,
   engineSides,
   canPlayNow,
@@ -426,8 +450,10 @@ export function BoardControls({
       {/* Row 2: center of the Start button (or of the Play/Stop pair) aligns with the board center */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1">
         <div className="flex min-w-0 items-center justify-end gap-1">
-          <div className="mr-auto flex items-center gap-1">
-            {mate !== null ? (
+          <div className="mr-auto flex min-w-0 items-center gap-1">
+            {database !== null ? (
+              <DatabaseMenu database={database} />
+            ) : mate !== null ? (
               <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -620,6 +646,28 @@ export function BoardControls({
               <TooltipContent>Stop the engine playing</TooltipContent>
             </Tooltip>
           </div>
+        ) : database !== null ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* A span keeps the tooltip while the button is disabled. */}
+              <span>
+                <Button
+                  variant="outline"
+                  className={cn("w-28 max-sm:w-24", PLAY_CLASS)}
+                  disabled={database.mostPlayed === null}
+                  onClick={database.onPlayMostPlayed}
+                >
+                  <Play className="fill-current" />
+                  Play
+                </Button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              {database.mostPlayed === null
+                ? "No next move in the database for this position"
+                : `Play the next move played most: ${database.mostPlayed}`}
+            </TooltipContent>
+          </Tooltip>
         ) : (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -641,7 +689,28 @@ export function BoardControls({
 
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
-            {mate !== null ? (
+            {database !== null ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {/* A span keeps the tooltip while the button is disabled. */}
+                  <span className="flex">
+                    <Button
+                      variant="outline"
+                      disabled={database.file === null}
+                      onClick={database.onOpenSearch}
+                    >
+                      <Search />
+                      Search
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {database.file === null
+                    ? "Open a database to search it"
+                    : "Search by position, player, event, year, rule and result"}
+                </TooltipContent>
+              </Tooltip>
+            ) : mate !== null ? (
               <div className="flex items-center gap-1">
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -712,5 +781,79 @@ export function BoardControls({
         </div>
       </div>
     </div>
+  );
+}
+
+/** The Database tab's menu: the open file, and Open and Close. */
+function DatabaseMenu({ database }: { database: DatabaseControls }) {
+  const { file } = database;
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="max-w-full">
+              {database.opening ? (
+                <LoaderCircle className="animate-spin" />
+              ) : (
+                <Database className="max-sm:hidden" />
+              )}
+              <span className="truncate tabular-nums">
+                {database.opening
+                  ? "Reading…"
+                  : file === null
+                    ? "Database"
+                    : file.date || file.name}
+              </span>
+              {/* Room for the date on narrow screens. */}
+              <ChevronUp className="max-sm:hidden" />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>
+          {file === null
+            ? "Database: none open"
+            : "Database: the date of its games"}
+        </TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="start" side="top" className="w-64">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Database</DropdownMenuLabel>
+          <div className="px-2 pb-1.5 text-sm">
+            {file === null ? (
+              <p className="text-muted-foreground">No file open</p>
+            ) : (
+              <>
+                <p className="truncate font-medium" title={file.name}>
+                  {file.name}
+                </p>
+                <p className="text-muted-foreground tabular-nums">
+                  {file.games.toLocaleString()} games
+                  {file.date && ` · ${file.date}`}
+                </p>
+              </>
+            )}
+          </div>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem
+            disabled={database.opening}
+            onSelect={database.onOpen}
+          >
+            <FolderOpen />
+            Open…
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={file === null}
+            onSelect={database.onClose}
+            title="Close, and do not open it at the next start"
+          >
+            <X />
+            Close
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

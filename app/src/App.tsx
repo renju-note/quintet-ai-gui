@@ -24,7 +24,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DatabasePanel } from "@/components/database/DatabasePanel";
+import {
+  DatabasePanel,
+  type DatabaseView,
+} from "@/components/database/DatabasePanel";
+import { DatabaseSearchDialog } from "@/components/database/DatabaseSearchDialog";
 import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -36,6 +40,7 @@ import {
   engineDisplayName,
   mateFinishSegments,
   movesKey,
+  pointToNotation,
   type AnalysisState,
   type BoardOverlay,
   type EngineParamDto,
@@ -197,6 +202,8 @@ export function App() {
   /** The browser's file picker, for File > Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
+  const [databaseSearchOpen, setDatabaseSearchOpen] = useState(false);
+  const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
 
   /** Wraps the board, whose SVG Screenshot renders. */
   const boardRef = useRef<HTMLDivElement>(null);
@@ -980,6 +987,14 @@ export function App() {
       game.turn,
     ],
   );
+  /** On the Database tab, the next move played most in the board's
+   * position: what the toolbar's Play plays. */
+  const databaseMostPlayed =
+    database.filters.usePosition &&
+    database.result !== null &&
+    database.resultKey === currentKey
+      ? (database.result.nextMoves[0]?.point ?? null)
+      : null;
   /** In Mate mode, the moves the board has gone past the base, and whether
    * the solver is answering a defender's move off the line. */
   const mateStep =
@@ -1333,6 +1348,35 @@ export function App() {
                         }
                       : null
                   }
+                  database={
+                    tab === "database"
+                      ? {
+                          file:
+                            database.info === null
+                              ? null
+                              : {
+                                  name: database.name,
+                                  games: database.info.games,
+                                  date: database.info.date,
+                                },
+                          opening: database.opening,
+                          onOpen: database.open,
+                          onClose: () => {
+                            setCandidateFocus(null);
+                            database.close();
+                          },
+                          onOpenSearch: () => setDatabaseSearchOpen(true),
+                          mostPlayed:
+                            databaseMostPlayed &&
+                            pointToNotation(databaseMostPlayed),
+                          onPlayMostPlayed: () => {
+                            if (databaseMostPlayed === null) return;
+                            setCandidateFocus(null);
+                            void applyPlayMove(databaseMostPlayed);
+                          },
+                        }
+                      : null
+                  }
                   autoPlaying={autoPlaying}
                   engineSides={engineSides}
                   canPlayNow={playNowMove !== null}
@@ -1464,7 +1508,6 @@ export function App() {
                     name={database.name}
                     opening={database.opening}
                     filters={database.filters}
-                    onChangeFilters={database.setFilters}
                     result={
                       database.resultKey ===
                       (database.filters.usePosition ? currentKey : null)
@@ -1474,10 +1517,9 @@ export function App() {
                     searching={database.searching}
                     turn={game.turn}
                     onOpen={database.open}
-                    onClose={() => {
-                      setCandidateFocus(null);
-                      database.close();
-                    }}
+                    onOpenSearch={() => setDatabaseSearchOpen(true)}
+                    view={databaseView}
+                    onChangeView={setDatabaseView}
                     onPlayMove={(pt) => {
                       setCandidateFocus(null);
                       void applyPlayMove(pt);
@@ -1572,6 +1614,13 @@ export function App() {
           if (file) void database.openFile(file);
           e.target.value = "";
         }}
+      />
+      <DatabaseSearchDialog
+        open={databaseSearchOpen}
+        onOpenChange={setDatabaseSearchOpen}
+        info={database.info}
+        filters={database.filters}
+        onChangeFilters={database.setFilters}
       />
       <PasteMovesDialog
         open={pasteOpen}
