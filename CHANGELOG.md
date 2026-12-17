@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.13...v0.1.14) - 2026-12-17
+
+### Other
+
+- Show a game found on the board before opening it ([#48](https://github.com/renju-note/quintet-ai-gui/pull/48))
+- Put Search in the toolbar's center in the Database tab, with Reset ([#47](https://github.com/renju-note/quintet-ai-gui/pull/47))
+- Show the Database tab's conditions and results by icons ([#46](https://github.com/renju-note/quintet-ai-gui/pull/46))
+- Move the Database tab's controls to the toolbar and split its results into tabs ([#45](https://github.com/renju-note/quintet-ai-gui/pull/45))
+- Bring together next moves the position's symmetries make the same ([#44](https://github.com/renju-note/quintet-ai-gui/pull/44))
+- Draw the database's next moves as pies of their results ([#43](https://github.com/renju-note/quintet-ai-gui/pull/43))
+- Open the last games database again at the next start ([#42](https://github.com/renju-note/quintet-ai-gui/pull/42))
+- Add a Database tab that searches a RIF games database ([#41](https://github.com/renju-note/quintet-ai-gui/pull/41))
+
 ## [0.1.13](https://github.com/renju-note/quintet-ai-gui/compare/v0.1.12...v0.1.13) - 2026-12-09
 
 ### Other

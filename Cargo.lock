@@ -2567,7 +2567,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-app-core"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "flate2",
  "quick-xml",
@@ -2579,11 +2579,11 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-gui"
-version = "0.1.13"
+version = "0.1.14"
 
 [[package]]
 name = "quintet-ai-protocol"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "quintet",
  "serde",
@@ -2592,7 +2592,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-tauri"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "quintet",
  "quintet-ai-app-core",
@@ -2606,7 +2606,7 @@ dependencies = [
 
 [[package]]
 name = "quintet-ai-wasm"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "js-sys",
  "quintet",
