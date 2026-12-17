@@ -28,7 +28,10 @@ import {
   DatabasePanel,
   type DatabaseView,
 } from "@/components/database/DatabasePanel";
-import { DatabaseSearchDialog } from "@/components/database/DatabaseSearchDialog";
+import {
+  DatabaseSearchDialog,
+  filtersAreDefault,
+} from "@/components/database/DatabaseSearchDialog";
 import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -203,6 +206,8 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
   const [databaseSearchOpen, setDatabaseSearchOpen] = useState(false);
+  /** The moves played next, on the board in the Database tab. */
+  const [showDatabaseMarks, setShowDatabaseMarks] = useState(true);
   const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
 
   /** Wraps the board, whose SVG Screenshot renders. */
@@ -974,12 +979,14 @@ export function App() {
   /** On the Database tab, the moves played next in the board's position. */
   const databaseMarkList = useMemo(
     () =>
+      showDatabaseMarks &&
       database.filters.usePosition &&
       database.result !== null &&
       database.resultKey === currentKey
         ? databaseMarks(database.result.nextMoves, game.turn)
         : [],
     [
+      showDatabaseMarks,
       database.filters.usePosition,
       database.result,
       database.resultKey,
@@ -1366,6 +1373,10 @@ export function App() {
                             database.close();
                           },
                           onOpenSearch: () => setDatabaseSearchOpen(true),
+                          searchSet: !filtersAreDefault(database.filters),
+                          showMarks: showDatabaseMarks,
+                          onToggleMarks: () =>
+                            setShowDatabaseMarks((v) => !v),
                           mostPlayed:
                             databaseMostPlayed &&
                             pointToNotation(databaseMostPlayed),
@@ -1517,7 +1528,6 @@ export function App() {
                     searching={database.searching}
                     turn={game.turn}
                     onOpen={database.open}
-                    onOpenSearch={() => setDatabaseSearchOpen(true)}
                     view={databaseView}
                     onChangeView={setDatabaseView}
                     onPlayMove={(pt) => {

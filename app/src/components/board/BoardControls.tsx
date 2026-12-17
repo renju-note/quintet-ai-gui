@@ -1,6 +1,7 @@
 import {
   Ban,
   Camera,
+  ChartPie,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
@@ -127,6 +128,11 @@ export interface DatabaseControls {
   onClose: () => void;
   /** Opens the search conditions. */
   onOpenSearch: () => void;
+  /** Conditions other than the defaults are set: Search is coloured. */
+  searchSet: boolean;
+  /** The moves played next are on the board. */
+  showMarks: boolean;
+  onToggleMarks: () => void;
   /** The next move played most in the board's position, if any. */
   mostPlayed: string | null;
   /** Plays that move. */
@@ -690,26 +696,44 @@ export function BoardControls({
         <div className="flex min-w-0 items-center justify-start gap-1">
           <div className="ml-auto min-w-0">
             {database !== null ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  {/* A span keeps the tooltip while the button is disabled. */}
-                  <span className="flex">
-                    <Button
-                      variant="outline"
-                      disabled={database.file === null}
-                      onClick={database.onOpenSearch}
-                    >
-                      <Search />
-                      Search
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {database.file === null
-                    ? "Open a database to search it"
-                    : "Search by position, player, event, year, rule and result"}
-                </TooltipContent>
-              </Tooltip>
+              <div className="flex items-center gap-1">
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    {/* A span keeps the tooltip's data-state off the toggle,
+                        whose own data-state="on" colours it. */}
+                    <span className="flex">
+                      <Toggle
+                        variant="outline"
+                        className={MATE_TOGGLE_ON_CLASS}
+                        aria-label="Next moves on the board"
+                        pressed={database.showMarks}
+                        onPressedChange={database.onToggleMarks}
+                      >
+                        <ChartPie />
+                      </Toggle>
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {database.showMarks
+                      ? "Next moves: on the board"
+                      : "Next moves: not on the board"}
+                  </TooltipContent>
+                </Tooltip>
+                <IconButton
+                  label={
+                    database.file === null
+                      ? "Open a database to search it"
+                      : database.searchSet
+                        ? "Search: conditions set"
+                        : "Search by position, player, event, year, rule and result"
+                  }
+                  className={database.searchSet ? MATE_NAV_CLASS : undefined}
+                  disabled={database.file === null}
+                  onClick={database.onOpenSearch}
+                >
+                  <Search />
+                </IconButton>
+              </div>
             ) : mate !== null ? (
               <div className="flex items-center gap-1">
                 <Tooltip>

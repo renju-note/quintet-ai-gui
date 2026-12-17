@@ -16,7 +16,7 @@ import {
 } from "./useDatabase";
 
 const SELECT_CLASS =
-  "h-8 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
+  "h-8 w-full min-w-0 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
 const INPUT_CLASS = "h-8 md:text-sm";
 
@@ -64,37 +64,86 @@ export function DatabaseSearchDialog({
   );
 }
 
-/** The conditions set apart from the defaults, in short: none for every
- * game. */
-export function conditionsText(
+/** One condition set apart from the defaults, in short: what it is about
+ * (a stone's colour or an icon) and its value. */
+export interface Condition {
+  kind: "position" | "players" | "black" | "white" | "event" | "years" | "other";
+  /** Empty for the board's position, which shows as its icon alone. */
+  text: string;
+  /** What it is, in words. */
+  label: string;
+}
+
+/** The conditions set apart from the defaults: none for every game. */
+export function conditions(
   f: DatabaseFilters,
   info: DatabaseInfoDto | null,
-): string[] {
-  const out: string[] = [];
-  if (f.usePosition) out.push("Board position");
+): Condition[] {
+  const out: Condition[] = [];
+  if (f.usePosition) {
+    out.push({ kind: "position", text: "", label: "Board position" });
+  }
   const black = f.black.trim();
   const white = f.white.trim();
   if (f.ignoreColors) {
     const names = [black, white].filter((n) => n !== "");
-    if (names.length > 0) out.push(`Players: ${names.join(", ")}`);
+    if (names.length > 0) {
+      out.push({
+        kind: "players",
+        text: names.join(", "),
+        label: "Players in either colour",
+      });
+    }
   } else {
-    if (black) out.push(`Black: ${black}`);
-    if (white) out.push(`White: ${white}`);
+    if (black) out.push({ kind: "black", text: black, label: "Black" });
+    if (white) out.push({ kind: "white", text: white, label: "White" });
   }
-  if (f.tournament.trim()) out.push(`Event: ${f.tournament.trim()}`);
+  const event = f.tournament.trim();
+  if (event) out.push({ kind: "event", text: event, label: "Event" });
   const from = f.yearFrom.trim();
   const to = f.yearTo.trim();
-  if (from || to) out.push(from === to ? from : `${from}–${to}`);
-  if (f.rule === "renju") out.push("Renju rules");
-  else if (f.rule === "gomoku") out.push("Gomoku rules");
-  else if (f.rule !== "all") {
-    const rule = info?.rules.find((r) => String(r.id) === f.rule);
-    out.push(rule?.name ?? `Rule ${f.rule}`);
+  if (from || to) {
+    out.push({
+      kind: "years",
+      text: from === to ? from : `${from}–${to}`,
+      label: "Years",
+    });
   }
-  if (f.result === "black") out.push("Black wins");
-  else if (f.result === "white") out.push("White wins");
-  else if (f.result === "draw") out.push("Draws");
+  let rule: string | null = null;
+  if (f.rule === "renju") rule = "Renju rules";
+  else if (f.rule === "gomoku") rule = "Gomoku rules";
+  else if (f.rule !== "all") {
+    rule =
+      info?.rules.find((r) => String(r.id) === f.rule)?.name ??
+      `Rule ${f.rule}`;
+  }
+  if (rule) out.push({ kind: "other", text: rule, label: "Rule" });
+  const result =
+    f.result === "black"
+      ? "Black wins"
+      : f.result === "white"
+        ? "White wins"
+        : f.result === "draw"
+          ? "Draws"
+          : null;
+  if (result) out.push({ kind: "other", text: result, label: "Result" });
   return out;
+}
+
+/** Whether the search conditions are the defaults, as typed or not. */
+export function filtersAreDefault(f: DatabaseFilters): boolean {
+  const d = DEFAULT_DATABASE_FILTERS;
+  return (
+    f.usePosition === d.usePosition &&
+    f.ignoreColors === d.ignoreColors &&
+    f.black.trim() === d.black &&
+    f.white.trim() === d.white &&
+    f.tournament.trim() === d.tournament &&
+    f.yearFrom.trim() === d.yearFrom &&
+    f.yearTo.trim() === d.yearTo &&
+    f.rule === d.rule &&
+    f.result === d.result
+  );
 }
 
 function Filters(props: {
@@ -107,7 +156,7 @@ function Filters(props: {
     props.onChangeFilters({ ...f, ...patch });
   const rules = props.info.rules.filter((r) => r.games > 0);
   return (
-    <div className="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-2 text-sm min-[480px]:grid-cols-[auto_1fr_auto_1fr]">
+    <div className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2 text-sm min-[480px]:grid-cols-[3.5rem_minmax(0,1fr)_3.5rem_minmax(0,1fr)]">
       <label className="col-span-2 flex items-center gap-2">
         <input
           type="checkbox"
