@@ -250,8 +250,49 @@ fn position_and_metadata_together() {
         .iter()
         .map(|m| (notation(&m.point), m.games))
         .collect();
-    // h9 and g7 as played: other orientations of the same move are told apart.
-    assert_eq!(next, vec![("g7".into(), 1), ("h9".into(), 1)]);
+    // White's moves after h8 stand at the top, then the right, of the
+    // moves the position's symmetries make the same: h9 for h9, and i9
+    // for g7.
+    assert_eq!(next, vec![("h9".into(), 1), ("i9".into(), 1)]);
+    let next: Vec<(u32, String)> = r
+        .games
+        .iter()
+        .map(|g| (g.id, g.next.as_ref().map(notation).unwrap_or_default()))
+        .collect();
+    assert_eq!(
+        next,
+        vec![(2, "i9".into()), (5, String::new()), (1, "h9".into())]
+    );
+}
+
+#[test]
+fn symmetric_next_moves_come_together() {
+    // Black's moves stand at the bottom, then the right: game 3's j10 as
+    // j6.
+    let r = db()
+        .search(&DatabaseQueryDto {
+            position: Some(vec![]),
+            ..Default::default()
+        })
+        .unwrap();
+    let next: Vec<(String, usize)> = r
+        .next_moves
+        .iter()
+        .map(|m| (notation(&m.point), m.games))
+        .collect();
+    assert_eq!(next, vec![("h8".into(), 3), ("j6".into(), 1)]);
+}
+
+#[test]
+fn a_game_comes_turned_to_the_aggregated_next_move() {
+    let d = db();
+    let index = d.search(&DatabaseQueryDto::default()).unwrap().games[1].index;
+    // Game 2 is h8 g7 f6 ...: g7 stands as i9 after h8.
+    let g = d.game(index, Some(&pts("h8"))).unwrap();
+    let moves: Vec<String> = g.moves.iter().map(notation).collect();
+    assert_eq!(&moves[..3], ["h8", "i9", "j10"]);
+    assert_eq!(g.ply, 1);
+    assert_eq!(g.row.next.as_ref().map(notation), Some("i9".into()));
 }
 
 #[test]

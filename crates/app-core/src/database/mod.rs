@@ -389,9 +389,15 @@ impl Database {
                 .collect(),
         };
         let stones = target.map_or(0, |t| t.stones);
+        // A next move stands with the moves the position's own symmetries
+        // make the same.
+        let symmetries = position::stabilizer(&position_codes(q.position.as_deref()));
         let next_of = |g: u32, s: usize| -> Option<u8> {
             let moves = self.game_moves(&self.games[g as usize]);
-            moves.get(stones).map(|&m| position::transform(s, m))
+            moves.get(stones).map(|&m| {
+                let m = position::transform(s, m);
+                position::representative(&symmetries, m, stones % 2 == 0).1
+            })
         };
 
         let mut out = DatabaseSearchDto {
@@ -507,9 +513,18 @@ impl Database {
             },
             None => (0, moves.len()),
         };
+        // Then turned, if the position's own symmetries allow, so that the
+        // next move is where the search shows it.
+        let t = match moves.get(ply).filter(|_| target.is_some()) {
+            Some(&m) => {
+                let symmetries = position::stabilizer(&position_codes(position));
+                position::representative(&symmetries, position::transform(s, m), ply % 2 == 0).0
+            }
+            None => 0,
+        };
         let points: Vec<Point> = moves
             .iter()
-            .map(|&m| code_point(position::transform(s, m)))
+            .map(|&m| code_point(position::transform(t, position::transform(s, m))))
             .collect();
         // Up to the first move the rules refuse: Black's forbidden moves in
         // a game of Gomoku's rules, or a move after a five.
@@ -579,6 +594,15 @@ fn position_hashes(moves: &[PointDto]) -> Result<Hashes, String> {
         h.play(c);
     }
     Ok(h)
+}
+
+/// The point codes of `moves`, a position checked by [`position_hashes`].
+fn position_codes(moves: Option<&[PointDto]>) -> Vec<u8> {
+    moves
+        .unwrap_or_default()
+        .iter()
+        .map(|m| point_code(m.to_point()))
+        .collect()
 }
 
 /// A query's conditions on a game's players, tournament, rule and
