@@ -49,11 +49,14 @@ export interface DatabasePanelProps {
   onPlayMove: (p: PointDto) => void;
   /** The hovered next move, to mark on the board. */
   onHoverMove: (p: PointDto | null) => void;
+  /** Shows a game found over the board. */
   onLoadGame: (row: DatabaseGameRowDto) => void;
+  /** The game shown over the board, if any. */
+  previewIndex: number | null;
   onLoadMore: () => void;
 }
 
-function resultText(r: GameResultDto): string {
+export function resultText(r: GameResultDto): string {
   switch (r) {
     case "black":
       return "1–0";
@@ -329,6 +332,9 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
               <TableRow
                 key={g.index}
                 className="cursor-pointer"
+                data-state={
+                  g.index === props.previewIndex ? "selected" : undefined
+                }
                 title={`${g.tournament}${g.round ? ` (${g.round})` : ""} · ${g.rule} · #${g.id}`}
                 onClick={() => props.onLoadGame(g)}
               >
