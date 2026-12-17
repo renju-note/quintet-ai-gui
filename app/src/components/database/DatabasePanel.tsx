@@ -1,4 +1,11 @@
-import { FolderOpen, LoaderCircle, Search } from "lucide-react";
+import {
+  CalendarDays,
+  FolderOpen,
+  Grid3x3,
+  LoaderCircle,
+  Trophy,
+  Users,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -20,7 +27,7 @@ import {
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { conditionsText } from "./DatabaseSearchDialog";
+import { conditions, type Condition } from "./DatabaseSearchDialog";
 import type { DatabaseFilters } from "./useDatabase";
 
 /** The Database tab's tabs: the games found, or the moves played next. */
@@ -36,8 +43,6 @@ export interface DatabasePanelProps {
   searching: boolean;
   turn: PlayerDto;
   onOpen: () => void;
-  /** Opens the search conditions. */
-  onOpenSearch: () => void;
   view: DatabaseView;
   onChangeView: (view: DatabaseView) => void;
   /** Plays a next move on the board. */
@@ -96,20 +101,69 @@ export function DatabasePanel(props: DatabasePanelProps) {
   );
 }
 
-/** The search conditions in one line, which opens them. */
-function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
-  const conditions = conditionsText(props.filters, props.info);
-  const text = conditions.length > 0 ? conditions.join(" · ") : "All games";
+/** A stone's colour as a small circle; a draw's as half of each. */
+export function Stone({
+  color,
+  className,
+}: {
+  color: "black" | "white" | "draw";
+  className?: string;
+}) {
   return (
-    <button
-      type="button"
-      className="-mx-1 flex min-w-0 items-center gap-1.5 self-start rounded-sm px-1 text-left text-xs text-muted-foreground hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-      title="Search conditions"
-      onClick={props.onOpenSearch}
-    >
-      <Search className="size-3.5 shrink-0" />
-      <span className="truncate">{text}</span>
-    </button>
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block size-3 shrink-0 rounded-full border border-foreground/70",
+        color === "black" && "bg-foreground/80",
+        color === "draw" &&
+          "bg-[linear-gradient(90deg,color-mix(in_oklab,var(--foreground)_80%,transparent)_50%,transparent_50%)]",
+        className,
+      )}
+    />
+  );
+}
+
+function ConditionIcon({ kind }: { kind: Condition["kind"] }) {
+  const icon = "size-3.5 shrink-0";
+  switch (kind) {
+    case "position":
+      return <Grid3x3 className={icon} />;
+    case "players":
+      return <Users className={icon} />;
+    case "black":
+      return <Stone color="black" />;
+    case "white":
+      return <Stone color="white" />;
+    case "event":
+      return <Trophy className={icon} />;
+    case "years":
+      return <CalendarDays className={icon} />;
+    default:
+      return null;
+  }
+}
+
+/** The search conditions in one line, each by its icon; they are set in the
+ * toolbar's Search. */
+function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
+  const list = conditions(props.filters, props.info);
+  return (
+    <div className="flex min-w-0 items-center gap-x-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
+      {list.length === 0 ? (
+        <span>All games</span>
+      ) : (
+        list.map((c) => (
+          <span
+            key={`${c.kind}-${c.label}`}
+            className="flex min-w-0 items-center gap-1"
+            title={c.text ? `${c.label}: ${c.text}` : c.label}
+          >
+            <ConditionIcon kind={c.kind} />
+            {c.text && <span className="truncate">{c.text}</span>}
+          </span>
+        ))
+      )}
+    </div>
   );
 }
 
@@ -128,22 +182,26 @@ function Results(props: DatabasePanelProps) {
         props.searching && "opacity-60",
       )}
     >
-      <p className="text-sm">
+      <div className="flex flex-wrap items-center gap-x-3 text-sm">
         <span className="font-medium">{r.total.toLocaleString()} games</span>
-        {decided > 0 && (
-          <span className="text-muted-foreground">
-            {" "}
-            · Black {percent(r.blackWins, decided)} · Draw{" "}
-            {percent(r.draws, decided)} · White {percent(r.whiteWins, decided)}
-          </span>
-        )}
-        {props.filters.usePosition && r.ended > 0 && (
-          <span className="text-muted-foreground">
-            {" "}
-            · {r.ended.toLocaleString()} end here
-          </span>
-        )}
-      </p>
+        {decided > 0 &&
+          (
+            [
+              ["black", "Black wins", r.blackWins],
+              ["draw", "Draws", r.draws],
+              ["white", "White wins", r.whiteWins],
+            ] as const
+          ).map(([color, label, n]) => (
+            <span
+              key={color}
+              className="flex items-center gap-1 text-muted-foreground tabular-nums"
+              title={label}
+            >
+              <Stone color={color} />
+              {percent(n, decided)}
+            </span>
+          ))}
+      </div>
       <Tabs
         value={props.view}
         onValueChange={(v) => props.onChangeView(v as DatabaseView)}
@@ -260,8 +318,8 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead>Black</TableHead>
-              <TableHead>White</TableHead>
               <TableHead className="text-center">Result</TableHead>
+              <TableHead>White</TableHead>
               <TableHead className="text-right">Moves</TableHead>
               {withNext && <TableHead>Next</TableHead>}
             </TableRow>
@@ -280,11 +338,11 @@ function Games(props: DatabasePanelProps & { result: DatabaseSearchDto }) {
                 <TableCell className="max-w-36 truncate">
                   <PlayerName name={g.black} />
                 </TableCell>
-                <TableCell className="max-w-36 truncate">
-                  <PlayerName name={g.white} />
-                </TableCell>
                 <TableCell className="text-center tabular-nums">
                   {resultText(g.result)}
+                </TableCell>
+                <TableCell className="max-w-36 truncate">
+                  <PlayerName name={g.white} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {g.moves}
