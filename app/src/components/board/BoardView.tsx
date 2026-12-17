@@ -377,7 +377,7 @@ export function BoardView({
             width={VIEW_SIZE}
             height={VIEW_SIZE}
             fill="#ffffff"
-            opacity={0.55}
+            opacity={0.4}
           />
         )}
 
