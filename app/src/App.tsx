@@ -32,7 +32,10 @@ import {
   DatabaseSearchDialog,
   filtersAreDefault,
 } from "@/components/database/DatabaseSearchDialog";
-import { useDatabase } from "@/components/database/useDatabase";
+import {
+  DEFAULT_DATABASE_FILTERS,
+  useDatabase,
+} from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
@@ -43,7 +46,6 @@ import {
   engineDisplayName,
   mateFinishSegments,
   movesKey,
-  pointToNotation,
   type AnalysisState,
   type BoardOverlay,
   type EngineParamDto,
@@ -994,14 +996,6 @@ export function App() {
       game.turn,
     ],
   );
-  /** On the Database tab, the next move played most in the board's
-   * position: what the toolbar's Play plays. */
-  const databaseMostPlayed =
-    database.filters.usePosition &&
-    database.result !== null &&
-    database.resultKey === currentKey
-      ? (database.result.nextMoves[0]?.point ?? null)
-      : null;
   /** In Mate mode, the moves the board has gone past the base, and whether
    * the solver is answering a defender's move off the line. */
   const mateStep =
@@ -1374,17 +1368,11 @@ export function App() {
                           },
                           onOpenSearch: () => setDatabaseSearchOpen(true),
                           searchSet: !filtersAreDefault(database.filters),
+                          onResetSearch: () =>
+                            database.setFilters(DEFAULT_DATABASE_FILTERS),
                           showMarks: showDatabaseMarks,
                           onToggleMarks: () =>
                             setShowDatabaseMarks((v) => !v),
-                          mostPlayed:
-                            databaseMostPlayed &&
-                            pointToNotation(databaseMostPlayed),
-                          onPlayMostPlayed: () => {
-                            if (databaseMostPlayed === null) return;
-                            setCandidateFocus(null);
-                            void applyPlayMove(databaseMostPlayed);
-                          },
                         }
                       : null
                   }
