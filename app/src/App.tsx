@@ -24,10 +24,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { DatabaseGamePreview } from "@/components/database/DatabaseGamePreview";
 import {
   DatabasePanel,
   type DatabaseView,
+  resultText,
 } from "@/components/database/DatabasePanel";
 import {
   DatabaseSearchDialog,
@@ -38,7 +38,6 @@ import {
   useDatabase,
 } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
-import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
 import {
@@ -61,6 +60,7 @@ import {
   type MateRun,
   type PlayerDto,
   type PointDto,
+  type StoneDto,
   type PresetDto,
   type DatabaseGameDto,
   type DatabaseGameRowDto,
@@ -148,6 +148,15 @@ function samePoint(a: PointDto, b: PointDto): boolean {
 }
 
 type NavKind = "first" | "undo" | "redo" | "last";
+
+/** The stones of a game's moves, Black first. */
+function previewStones(moves: PointDto[]): StoneDto[] {
+  return moves.map((point, i) => ({
+    point,
+    player: i % 2 === 0 ? "black" : "white",
+    moveNumber: i + 1,
+  }));
+}
 
 export function App() {
   const client = useMemo(() => getEngineClient(), []);
@@ -1292,16 +1301,19 @@ export function App() {
             <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
               <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
                 <div ref={boardRef} className="relative">
-                  <div
-                    className={cn(
-                      "transition-[filter]",
-                      databasePreview && "blur-[3px]",
-                    )}
-                    inert={databasePreview !== null}
-                  >
+                  <div inert={databasePreview !== null}>
                   <BoardView
-                    stones={databasePreview ? [] : game.stones}
-                    lastMove={databasePreview ? null : game.lastMove}
+                    stones={
+                      databasePreview
+                        ? previewStones(databasePreview.moves)
+                        : game.stones
+                    }
+                    lastMove={
+                      databasePreview
+                        ? (databasePreview.moves.at(-1) ?? null)
+                        : game.lastMove
+                    }
+                    veil={databasePreview !== null}
                     showNumbers={showNumbers}
                     boardColor={boardColor}
                     forbiddens={
@@ -1318,15 +1330,16 @@ export function App() {
                     finish={databasePreview ? [] : mateFinish}
                     marks={databasePreview ? [] : marks}
                     hoverStone={
-                      humanToMove && !(mateMode && thinking !== null)
+                      !databasePreview &&
+                      humanToMove &&
+                      !(mateMode && thinking !== null)
                         ? game.turn
                         : null
                     }
                     focus={
-                      candidateFocus && {
-                        point: candidateFocus,
-                        player: game.turn,
-                      }
+                      !databasePreview && candidateFocus
+                        ? { point: candidateFocus, player: game.turn }
+                        : null
                     }
                     onPlay={(pt) =>
                       void (mateModeRef.current
@@ -1336,14 +1349,6 @@ export function App() {
                     onHoverPoint={setBoardHover}
                   />
                   </div>
-                  {databasePreview && (
-                    <DatabaseGamePreview
-                      game={databasePreview}
-                      showNumbers={showNumbers}
-                      boardColor={boardColor}
-                      onClose={closeDatabasePreview}
-                    />
-                  )}
                 </div>
 
                 <BoardControls
@@ -1421,7 +1426,12 @@ export function App() {
                           searchSet: !filtersAreDefault(database.filters),
                           onResetSearch: () =>
                             database.setFilters(DEFAULT_DATABASE_FILTERS),
-                          preview: databasePreview !== null,
+                          preview: databasePreview && {
+                            label: databasePreview.label,
+                            result: resultText(databasePreview.row.result),
+                            moves: databasePreview.moves.length,
+                          },
+                          onClosePreview: closeDatabasePreview,
                           onOpenPreview: () => {
                             if (databasePreview) {
                               void loadDatabaseGame(databasePreview);

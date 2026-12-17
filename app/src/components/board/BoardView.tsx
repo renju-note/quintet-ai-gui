@@ -83,6 +83,10 @@ export interface BoardViewProps {
   onPlay: (p: PointDto) => void;
   /** The point under the cursor, as it changes (`null` off the board). */
   onHoverPoint?: (p: PointDto | null) => void;
+  /** The board itself (surface, grid and coordinates) blurred under a
+   * white veil, the stones sharp over it: a position shown apart from the
+   * game's. */
+  veil?: boolean;
 }
 
 function posX(x: number): number {
@@ -230,6 +234,7 @@ export function BoardView({
   focus,
   onPlay,
   onHoverPoint,
+  veil = false,
 }: BoardViewProps) {
   const [hovered, setHovered] = useState<PointDto | null>(null);
   const theme = BOARD_COLORS.find((c) => c.id === boardColor) ?? BOARD_COLORS[0];
@@ -294,6 +299,9 @@ export function BoardView({
             <stop offset="70%" stopColor="#f2f1ec" />
             <stop offset="100%" stopColor="#d8d5cc" />
           </radialGradient>
+          <filter id="board-veil" x="-5%" y="-5%" width="110%" height="110%">
+            <feGaussianBlur stdDeviation={CELL * 0.12} />
+          </filter>
           <filter id="stone-shadow" x="-15%" y="-15%" width="135%" height="135%">
             <feDropShadow
               dx="0.8"
@@ -305,6 +313,7 @@ export function BoardView({
           </filter>
         </defs>
 
+        <g filter={veil ? "url(#board-veil)" : undefined}>
         {/* Board surface */}
         <rect x={0} y={0} width={VIEW_SIZE} height={VIEW_SIZE} fill="url(#board-surface)" />
 
@@ -360,6 +369,17 @@ export function BoardView({
             </g>
           ))}
         </g>
+        </g>
+        {veil && (
+          <rect
+            x={0}
+            y={0}
+            width={VIEW_SIZE}
+            height={VIEW_SIZE}
+            fill="#ffffff"
+            opacity={0.55}
+          />
+        )}
 
         {/* Halos: last move, PV first move, and mark strength halos */}
         {lastMove && (
