@@ -1,6 +1,8 @@
 import { FolderOpen, Save } from "lucide-react";
+import { ResetGameButton } from "@/components/board/ResetGameButton";
 import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Trace,
   TraceCollapsible,
@@ -10,6 +12,11 @@ import {
   TraceLine,
   TraceTitle,
 } from "@/components/ui/trace";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   formatWinRate,
   movesKey,
@@ -26,38 +33,77 @@ export interface NotebookPanelProps {
   /** Black's win rate by position, keyed by `movesKey`. */
   evalHistory: Record<string, number>;
   onSelectPly: (ply: number) => void;
+  /** The game's file, as a path or a name; null for a game from no file. */
+  file: string | null;
+  /** The game has changed since it was opened, saved or reset. */
+  canSave: boolean;
+  /** Resets the board for a new game. */
+  onReset: () => void;
   /** Opens a game file. */
   onOpenFile: () => void;
   /** Saves the game to a file. */
   onSaveFile: () => void;
 }
 
-/** The Notebook tab: the file's actions in one row, then the start position
- * and one line per move. */
+/** The Notebook tab: the game's file in one row, then the start position and
+ * one line per move. */
 export function NotebookPanel({
   allMoves,
   ply,
   evalHistory,
   onSelectPly,
+  file,
+  canSave,
+  onReset,
   onOpenFile,
   onSaveFile,
 }: NotebookPanelProps) {
   return (
-    <div className="flex flex-col">
-      <div className="sticky top-0 z-10 flex items-center gap-1 border-b bg-background py-2">
-        <Button variant="ghost" size="sm" onClick={onOpenFile}>
-          <FolderOpen />
-          Open
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onSaveFile}>
-          <Save />
-          Save
-        </Button>
-        <span className="ml-auto pr-1 text-sm text-muted-foreground tabular-nums">
-          {allMoves.length === 1 ? "1 move" : `${allMoves.length} moves`}
-        </span>
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-1.5">
+        <ResetGameButton onReset={onReset} />
+        <Input
+          readOnly
+          value={file ?? ""}
+          placeholder="No file"
+          title={file ?? undefined}
+          aria-label="The game's file"
+          className="min-w-0 flex-1 text-muted-foreground"
+        />
+        <Tooltip>
+          <TooltipTrigger asChild>
+            {/* A span keeps the tooltip while the button is disabled. */}
+            <span className="flex">
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label="Save"
+                disabled={!canSave}
+                onClick={onSaveFile}
+              >
+                <Save />
+              </Button>
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            {file === null ? "Save the game to a file" : "Save the game"}
+          </TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Open"
+              onClick={onOpenFile}
+            >
+              <FolderOpen />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Open a game file</TooltipContent>
+        </Tooltip>
       </div>
-      <Trace className="py-2">
+      <Trace className="rounded-md border p-3">
         {Array.from({ length: allMoves.length + 1 }, (_, i) => {
           const move = i > 0 ? allMoves[i - 1] : null;
           const black = evalHistory[movesKey(allMoves.slice(0, i))];

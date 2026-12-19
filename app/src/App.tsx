@@ -104,6 +104,9 @@ const EMPTY_GAME: GameSnapshotDto = {
 
 const DEFAULT_EXTERNAL_COMMAND = "";
 
+/** The name a game from no file is saved under. */
+const DEFAULT_GAME_FILE = "quintet-game.txt";
+
 /** Until the presets arrive: the "analyze" preset's numbers. */
 const INITIAL_PLAYER: PlayerSettings = {
   engine: "alphabeta",
@@ -162,7 +165,7 @@ export function App() {
     INITIAL_PLAYER,
     INITIAL_PLAYER,
   ]);
-  const [tab, setTab] = useState("engine");
+  const [tab, setTab] = useState("notebook");
   /** The per-colour settings, opened by "Custom" in the time control menu. */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const portrait = useMediaQuery("(orientation: portrait)");
@@ -210,6 +213,15 @@ export function App() {
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
+  /** The game's file: the path it was opened from or saved to, or its name
+   * off the desktop app; null for a game from no file. */
+  const [gameFile, setGameFile] = useState<string | null>(null);
+  /** The moves as last opened, saved or reset: Save is off while the game
+   * is still these. */
+  const [savedKey, setSavedKey] = useState("");
+  /** The file the game being loaded comes from, taken by `loadRecord`: null
+   * for a game from no file (pasted, from the database, …). */
+  const loadingFileRef = useRef<string | null>(null);
   /** The browser's file picker, for Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
@@ -799,12 +811,16 @@ export function App() {
   /** Loads a game, shown at `ply` (else its end). */
   const loadRecord = useCallback(
     async (rec: RecordDto, ply?: number) => {
+      const file = loadingFileRef.current;
+      loadingFileRef.current = null;
       stopAutoPlay();
       await stopSearch();
       try {
         const next = await client.gameSnapshot(rec.moves, ply ?? rec.moves.length);
         gameRef.current = next;
         setGame(next);
+        setGameFile(file);
+        if (file !== null) setSavedKey(movesKey(next.allMoves));
         setAnalyses([]);
         setMateRun(null);
         setMateLine(null);
@@ -846,6 +862,15 @@ export function App() {
       return "pick";
     },
     [client, loadRecord],
+  );
+
+  /** Loads the game in a file's text, the game then being that file's. */
+  const loadFileText = useCallback(
+    (text: string, file: string) => {
+      loadingFileRef.current = file;
+      return loadText(text);
+    },
+    [loadText],
   );
 
   // Initial load: presets + CLI / URL startup options.
@@ -892,7 +917,7 @@ export function App() {
           await loadText(startup.moves);
         } else if (startup.open && client.openFile) {
           const content = await client.openFile(startup.open);
-          await loadText(content);
+          await loadFileText(content, startup.open);
         }
       } catch (err) {
         if (!cancelled) {
@@ -1220,6 +1245,22 @@ export function App() {
     }
   };
 
+  /** Resets the board for a new game, of no file. */
+  const resetGame = () => {
+    stopAutoPlay();
+    void stopSearch();
+    gameRef.current = EMPTY_GAME;
+    setGame(EMPTY_GAME);
+    setAnalyses([]);
+    setMateRun(null);
+    setMateLine(null);
+    setMateMode(false);
+    mateReturnRef.current = null;
+    setStatus("");
+    setGameFile(null);
+    setSavedKey("");
+  };
+
   /** Open: the system's open dialog, or the browser's file picker. */
   const handleOpenFile = async () => {
     if (!client.openGameFile) {
@@ -1227,27 +1268,37 @@ export function App() {
       return;
     }
     try {
-      const text = await client.openGameFile();
-      if (text !== null) await loadText(text);
+      const opened = await client.openGameFile();
+      if (opened !== null) await loadFileText(opened.text, opened.path);
     } catch (err) {
       toast.error("Could not open the file", { description: errorText(err) });
     }
   };
 
-  /** Save: the system's save dialog, or a download. */
+  /** Save: every move of the game, to its file, or where the system's save
+   * dialog says for a game from no file; off the desktop app, a download. */
   const handleSaveFile = async () => {
-    const name = "quintet-game.txt";
+    const moves = game.allMoves;
+    const key = movesKey(moves);
     try {
-      if (client.saveGameFile) {
-        const path = await client.saveGameFile(game.moves, name);
-        if (path !== null) {
-          toast.success("Saved the game", { description: path });
+      let saved: string | null;
+      if (client.saveGameFile && client.saveFile) {
+        if (gameFile !== null) {
+          await client.saveFile(gameFile, moves);
+          saved = gameFile;
+        } else {
+          saved = await client.saveGameFile(moves, DEFAULT_GAME_FILE);
         }
       } else {
-        const formatted = await client.formatMoves(game.moves);
+        const formatted = await client.formatMoves(moves);
         const blob = new Blob([`${formatted}\n`], { type: "text/plain" });
-        downloadBlob(blob, name);
-        toast.success("Saved the game", { description: name });
+        saved = gameFile ?? DEFAULT_GAME_FILE;
+        downloadBlob(blob, saved);
+      }
+      if (saved !== null) {
+        setGameFile(saved);
+        setSavedKey(key);
+        toast.success("Saved the game", { description: saved });
       }
     } catch (err) {
       toast.error("Could not save the game", { description: errorText(err) });
@@ -1281,7 +1332,7 @@ export function App() {
     e.preventDefault();
     const file = e.dataTransfer.files[0];
     if (!file) return;
-    void file.text().then((txt) => loadText(txt));
+    void file.text().then((txt) => loadFileText(txt, file.name));
   };
 
   return (
@@ -1452,18 +1503,7 @@ export function App() {
                   autoPlaying={autoPlaying}
                   engineSides={engineSides}
                   canPlayNow={playNowMove !== null}
-                  onReset={() => {
-                    stopAutoPlay();
-                    void stopSearch();
-                    gameRef.current = EMPTY_GAME;
-                    setGame(EMPTY_GAME);
-                    setAnalyses([]);
-                    setMateRun(null);
-                    setMateLine(null);
-                    setMateMode(false);
-                    mateReturnRef.current = null;
-                    setStatus("");
-                  }}
+                  onReset={resetGame}
                   onFirst={() => navigate("first")}
                   onUndo={() => navigate("undo")}
                   onRedo={() => navigate("redo")}
@@ -1533,6 +1573,9 @@ export function App() {
                     ply={game.ply}
                     evalHistory={evalHistory}
                     onSelectPly={(p) => void navigateToPly(p)}
+                    file={gameFile}
+                    canSave={movesKey(game.allMoves) !== savedKey}
+                    onReset={resetGame}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}
                   />
@@ -1677,7 +1720,7 @@ export function App() {
         accept=".txt,.tsv,.psq,.renju,text/plain"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) void file.text().then(loadText);
+          if (file) void file.text().then((txt) => loadFileText(txt, file.name));
           e.target.value = "";
         }}
       />
@@ -1705,7 +1748,10 @@ export function App() {
           setRecords([]);
           void loadRecord(rec);
         }}
-        onCancel={() => setRecords([])}
+        onCancel={() => {
+          loadingFileRef.current = null;
+          setRecords([]);
+        }}
       />
       {/* Over the board, just above its bottom edge; on screens wider than
           Sonner's mobile layout, centered on the board rather than the
