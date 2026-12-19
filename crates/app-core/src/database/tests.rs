@@ -284,15 +284,16 @@ fn symmetric_next_moves_come_together() {
 }
 
 #[test]
-fn a_game_comes_turned_to_the_aggregated_next_move() {
+fn a_game_keeps_its_own_orientation() {
     let d = db();
     let index = d.search(&DatabaseQueryDto::default()).unwrap().games[1].index;
-    // Game 2 is h8 g7 f6 ...: g7 stands as i9 after h8.
+    // Game 2 is h8 g7 f6 ...: shown as recorded, even where the search
+    // would stand g7 as i9.
     let g = d.game(index, Some(&pts("h8"))).unwrap();
     let moves: Vec<String> = g.moves.iter().map(notation).collect();
-    assert_eq!(&moves[..3], ["h8", "i9", "j10"]);
+    assert_eq!(&moves[..3], ["h8", "g7", "f6"]);
     assert_eq!(g.ply, 1);
-    assert_eq!(g.row.next.as_ref().map(notation), Some("i9".into()));
+    assert_eq!(g.row.next.as_ref().map(notation), Some("g7".into()));
 }
 
 #[test]
@@ -320,14 +321,15 @@ fn bad_positions_are_errors() {
 }
 
 #[test]
-fn a_game_comes_turned_to_the_position() {
+fn a_game_reached_turned_is_shown_at_the_position() {
     let d = db();
     let row = d.search(&DatabaseQueryDto::default()).unwrap().games[1].clone();
     assert_eq!(row.id, 2);
     let g = d.game(row.index, Some(&pts("h8 i7 j6 i9"))).unwrap();
     let moves: Vec<String> = g.moves.iter().map(notation).collect();
-    assert_eq!(moves, vec!["h8", "i7", "j6", "i9", "k5"]);
+    assert_eq!(moves, vec!["h8", "g7", "f6", "g9", "e5"]);
     assert_eq!(g.ply, 4);
+    assert_eq!(g.row.next.as_ref().map(notation), Some("e5".into()));
     assert_eq!(g.illegal_at, None);
     assert_eq!(g.label, "Ando O'Meritee vs Taro Yamada, New Cup (2)");
     assert_eq!((g.opening.as_str(), g.info.as_str()), ("d3", "time"));

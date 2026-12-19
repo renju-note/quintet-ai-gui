@@ -992,12 +992,14 @@ export interface DatabaseSearchDto {
 
 /** One game of the database, its moves ready for the board. */
 export interface DatabaseGameDto {
+  /** Its row, with `next` in the game's own orientation. */
   row: DatabaseGameRowDto;
   label: string;
-  /** Turned to the orientation of the position asked with; up to the
-   * first illegal move, if any. */
+  /** In the game's own orientation as recorded; up to the first illegal
+   * move, if any. */
   moves: PointDto[];
-  /** The ply of the position asked with, else the end. */
+  /** The ply of the position asked with, if the game reaches it in any
+   * orientation, else the end. */
   ply: number;
   /** The first illegal move's number, when the moves stop before it. */
   illegalAt: number | null;

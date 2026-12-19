@@ -1186,10 +1186,9 @@ export function App() {
     }
   };
 
-  /** A game found in the database, turned to the board's orientation and
-   * shown at the board's position when the search was by position. */
-  /** A game found, shown over the board, turned to the board's orientation
-   * as it would be loaded. */
+  /** A game found in the database, shown over the board in its own
+   * orientation as recorded (as it would be loaded), at the board's
+   * position's ply when the search was by position. */
   const previewDatabaseGame = async (row: DatabaseGameRowDto) => {
     const seq = ++databasePreviewSeq.current;
     try {
