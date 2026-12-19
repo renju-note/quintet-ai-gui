@@ -18,6 +18,8 @@ import {
   Infinity as NoTimeLimit,
   ListOrdered,
   LoaderCircle,
+  PanelLeft,
+  PanelRight,
   type LucideIcon,
   Play,
   Route,
@@ -140,12 +142,24 @@ export interface MateLineControls {
   onClear: () => void;
 }
 
+/** Where the board and its controls stand in landscape: the tabs take the
+ * other half. */
+export type BoardSide = "left" | "right";
+
+export interface LayoutControls {
+  boardSide: BoardSide;
+  onSelectBoardSide: (side: BoardSide) => void;
+}
+
 export interface BoardControlsProps {
   canUndo: boolean;
   canRedo: boolean;
   showNumbers: boolean;
   showForbiddens: boolean;
   boardColor: BoardColor;
+  /** In landscape, the choice of the board's side; `null` in portrait, where
+   * the board stands above the tabs. */
+  layout: LayoutControls | null;
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
@@ -213,6 +227,7 @@ export function BoardControls({
   showNumbers,
   showForbiddens,
   boardColor,
+  layout,
   presets,
   preset,
   overlay,
@@ -402,6 +417,29 @@ export function BoardControls({
                     ))}
                   </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
+                {layout && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Layout</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={layout.boardSide}
+                        onValueChange={(value) =>
+                          layout.onSelectBoardSide(value as BoardSide)
+                        }
+                      >
+                        <DropdownMenuRadioItem value="left">
+                          <PanelLeft />
+                          Board on the left
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="right">
+                          <PanelRight />
+                          Board on the right
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuGroup>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
 

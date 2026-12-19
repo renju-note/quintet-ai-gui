@@ -9,7 +9,10 @@ import {
 } from "@/components/analysis/MatePanel";
 import { PositionSummary } from "@/components/analysis/PositionSummary";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
-import { BoardControls } from "@/components/board/BoardControls";
+import {
+  BoardControls,
+  type BoardSide,
+} from "@/components/board/BoardControls";
 import { BoardView, type BoardColor } from "@/components/board/BoardView";
 import {
   PasteMovesDialog,
@@ -65,6 +68,7 @@ import {
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { cn } from "@/lib/utils";
 
 interface ThinkingState {
   seq: number;
@@ -209,6 +213,7 @@ export function App() {
   const [showNumbers, setShowNumbers] = useState(true);
   const [showForbiddens, setShowForbiddens] = useState(true);
   const [boardColor, setBoardColor] = useState<BoardColor>("kaya");
+  const [boardSide, setBoardSide] = useState<BoardSide>("left");
   const [status, setStatus] = useState("");
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
@@ -1359,9 +1364,15 @@ export function App() {
             only the tab contents scroll. A page scrolled under the status bar
             would also get the system's blur on iOS. */}
           <main className="grid h-full w-full grid-cols-2 portrait:flex portrait:min-h-0 portrait:flex-1 portrait:flex-col">
-            {/* Left area: Board + Controls sharing exact width. Its border divides
+            {/* Board area: Board + Controls sharing exact width, on the side
+              chosen in Display options (left by default). Its border divides
               it from the tabs: vertical beside them, horizontal above them. */}
-            <section className="flex h-full min-h-0 flex-col items-center justify-center border-r p-4 portrait:h-auto portrait:shrink-0 portrait:border-r-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2">
+            <section
+              className={cn(
+                "flex h-full min-h-0 flex-col items-center justify-center p-4 portrait:order-none portrait:h-auto portrait:shrink-0 portrait:border-x-0 portrait:border-b portrait:px-2 portrait:pb-3 portrait:pt-2",
+                boardSide === "left" ? "border-r" : "order-last border-l",
+              )}
+            >
               <div className="flex w-[min(600px,100%,calc(var(--app-h)-7.5rem))] flex-col gap-2 portrait:w-full">
                 <div ref={boardRef} className="relative">
                   <div inert={databasePreview !== null}>
@@ -1443,6 +1454,11 @@ export function App() {
                   showNumbers={showNumbers}
                   showForbiddens={showForbiddens}
                   boardColor={boardColor}
+                  layout={
+                    portrait
+                      ? null
+                      : { boardSide, onSelectBoardSide: setBoardSide }
+                  }
                   presets={presets}
                   preset={boardPresetOf(players, presets)}
                   overlay={overlay}
@@ -1551,7 +1567,7 @@ export function App() {
               </div>
             </section>
 
-            {/* Right area (640x720), below the board in portrait: Tabs */}
+            {/* Tabs area (640x720), beside the board, below it in portrait */}
             <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:flex-1 portrait:px-2 portrait:pt-3">
               <Tabs
                 value={tab}
