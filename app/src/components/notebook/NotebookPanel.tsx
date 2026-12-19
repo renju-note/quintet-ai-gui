@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { FolderOpen, Save } from "lucide-react";
 import { ResetGameButton } from "@/components/notebook/ResetGameButton";
 import { Stone } from "@/components/database/Stone";
@@ -59,6 +60,8 @@ export function NotebookPanel({
   onOpenFile,
   onSaveFile,
 }: NotebookPanelProps) {
+  /** The ply whose line is open: one at a time. */
+  const [openPly, setOpenPly] = useState<number | null>(null);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-1.5">
@@ -124,6 +127,10 @@ export function NotebookPanel({
               }
               current={i === ply}
               ahead={i > ply}
+              open={openPly === i}
+              onOpenChange={(open) =>
+                setOpenPly((prev) => (open ? i : prev === i ? null : prev))
+              }
               onSelect={() => onSelectPly(i)}
             />
           );
@@ -143,6 +150,8 @@ interface NotebookRowProps {
   current: boolean;
   /** After the current ply: a move that can be redone. */
   ahead: boolean;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onSelect: () => void;
 }
 
@@ -153,10 +162,12 @@ function NotebookRow({
   evaluation,
   current,
   ahead,
+  open,
+  onOpenChange,
   onSelect,
 }: NotebookRowProps) {
   return (
-    <TraceCollapsible>
+    <TraceCollapsible open={open} onOpenChange={onOpenChange}>
       <TraceCollapsibleTrigger
         className="w-full"
         aria-current={current ? "step" : undefined}
