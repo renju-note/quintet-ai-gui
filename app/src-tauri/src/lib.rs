@@ -1,4 +1,4 @@
-//! Tauri v2 command bridge for quintet-ai (Desktop).
+//! Tauri v2 command bridge for Renju Note (Desktop).
 //!
 //! The engine is a separate executable, bundled next to this one as a
 //! sidecar (`bundle.externalBin`): a piskvork engine that speaks the `QAI`
@@ -85,7 +85,7 @@ pub fn run() {
             database_close,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running quintet-ai");
+        .expect("error while running Renju Note");
 }
 
 #[tauri::command]

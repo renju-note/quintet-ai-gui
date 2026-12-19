@@ -7,7 +7,8 @@ import { VitePWA } from "vite-plugin-pwa";
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
-  // GitHub Pages serves the web build under /<repository>/ (VITE_BASE).
+  // The web build is served from the root of its site; VITE_BASE serves it
+  // under a path instead.
   base: process.env.VITE_BASE ?? "/",
   plugins: [
     react(),
@@ -21,10 +22,10 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: "./",
-        name: "quintet-ai — Renju Analysis & Play",
-        short_name: "quintet-ai",
+        name: "Renju Note — Renju Analysis & Play",
+        short_name: "Renju Note",
         description:
-          "Play Renju against quintet-ai and analyse positions with search depth, evaluation, principal variations, and VCT/VCF mate solvers.",
+          "Play Renju against the quintet-ai engine and analyse positions with search depth, evaluation, principal variations, and VCT/VCF mate solvers.",
         display: "standalone",
         background_color: "#ffffff",
         theme_color: "#ffffff",

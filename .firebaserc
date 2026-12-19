@@ -1,0 +1,7 @@
+{
+  "projects": {
+    "default": "renju-note-dev",
+    "dev": "renju-note-dev",
+    "prod": "renju-note"
+  }
+}

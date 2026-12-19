@@ -1,0 +1,45 @@
+# Deploys the web build of every push to main to the live channel of the
+# Firebase Hosting project `renju-note-dev` (renju-note-dev.com), so that
+# main can be tried in a browser before it is released; release.yml deploys
+# releases to renju-note.com. The service account key is the
+# FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV secret.
+name: deploy-dev
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  web:
+    if: github.repository_owner == 'renju-note'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/web-tools
+      - run: scripts/build-wasm.sh
+      - run: node scripts/fetch-engine.mjs --wasm-only
+      - run: pnpm --dir app install --frozen-lockfile
+      - run: pnpm --dir app build
+      - name: Deploy to renju-note-dev.com
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV }}
+          projectId: renju-note-dev
+          channelId: live

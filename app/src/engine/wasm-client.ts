@@ -1,3 +1,4 @@
+import { legacyLinkMoves } from "../lib/legacy-link";
 import type { EngineClient, MateParams, SearchParams } from "./client";
 import type {
   DatabaseGameDto,
@@ -141,8 +142,16 @@ export class WasmEngineClient implements EngineClient {
 
   async getStartupArgs(): Promise<StartupArgsDto> {
     const params = new URLSearchParams(window.location.search);
+    let moves = params.get("moves");
+    if (moves === null) {
+      moves = legacyLinkMoves(window.location.hash);
+      // The fragment is v1's; it means nothing once the moves are loaded.
+      if (moves !== null) {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+    }
     return {
-      moves: params.get("moves"),
+      moves,
       open: null,
       external: null,
       preset: params.get("preset"),

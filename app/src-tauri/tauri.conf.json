@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "quintet-ai",
-  "identifier": "com.renju-note.quintet-ai",
+  "productName": "Renju Note",
+  "identifier": "com.renju-note.renju-note",
   "build": {
     "beforeDevCommand": "pnpm fetch-engine && pnpm dev",
     "devUrl": "http://localhost:1420",
@@ -11,7 +11,7 @@
   "app": {
     "windows": [
       {
-        "title": "quintet-ai",
+        "title": "Renju Note",
         "width": 1280,
         "height": 720,
         "resizable": false

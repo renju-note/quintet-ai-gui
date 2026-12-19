@@ -1,6 +1,6 @@
-# quintet-ai GUI
+# Renju Note
 
-The GUI of the Renju engine quintet-ai: React frontend (`app/`), Tauri v2 desktop host (`app/src-tauri`), and Rust crates shared with the browser build (`crates/`). See `README.md` for how it fits together and how to build it.
+Renju Note, the GUI of the Renju engine quintet-ai: React frontend (`app/`), Tauri v2 desktop host (`app/src-tauri`), and Rust crates shared with the browser build (`crates/`). See `README.md` for how it fits together and how to build it.
 
 ## Rules
 

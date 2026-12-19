@@ -25,7 +25,7 @@ changelog_update = false
 # The release unit: the repository outside the crates, plus the crates'
 # commits through changelog_include.
 [[package]]
-name = "quintet-ai-gui"
+name = "renju-note"
 changelog_update = true
 changelog_path = "CHANGELOG.md"
 changelog_include = [
@@ -37,6 +37,6 @@ changelog_include = [
 git_tag_enable = true
 git_tag_name = "v{{ version }}"
 git_release_enable = true
-git_release_name = "quintet-ai GUI v{{ version }}"
+git_release_name = "Renju Note v{{ version }}"
 # release.yml uploads the builds and publishes it.
 git_release_draft = true
