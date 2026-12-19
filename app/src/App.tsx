@@ -210,7 +210,7 @@ export function App() {
   const [movesText, setMovesText] = useState("");
   const [records, setRecords] = useState<RecordDto[]>([]);
   const [pasteOpen, setPasteOpen] = useState(false);
-  /** The browser's file picker, for File > Open off the desktop app. */
+  /** The browser's file picker, for Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
   /** A game found, shown over the board until it is opened or let go. */
@@ -1220,7 +1220,7 @@ export function App() {
     }
   };
 
-  /** File > Open: the system's open dialog, or the browser's file picker. */
+  /** Open: the system's open dialog, or the browser's file picker. */
   const handleOpenFile = async () => {
     if (!client.openGameFile) {
       fileInputRef.current?.click();
@@ -1234,7 +1234,7 @@ export function App() {
     }
   };
 
-  /** File > Save: the system's save dialog, or a download. */
+  /** Save: the system's save dialog, or a download. */
   const handleSaveFile = async () => {
     const name = "quintet-game.txt";
     try {
@@ -1497,8 +1497,6 @@ export function App() {
                   onSelectOverlay={setOverlay}
                   onCopyMoves={() => void handleCopyMoves()}
                   onScreenshot={() => void handleScreenshot()}
-                  onOpenFile={() => void handleOpenFile()}
-                  onSaveFile={() => void handleSaveFile()}
                   onPasteMoves={() => setPasteOpen(true)}
                 />
               </div>
@@ -1515,19 +1513,30 @@ export function App() {
                   variant="line"
                   className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
+                  <TabsTrigger value="notebook" className="w-20 flex-none">
+                    Notebook
+                  </TabsTrigger>
                   <TabsTrigger value="engine" className="w-20 flex-none">
                     Engine
                   </TabsTrigger>
                   <TabsTrigger value="mate" className="w-20 flex-none">
                     Mate
                   </TabsTrigger>
-                  <TabsTrigger value="notebook" className="w-20 flex-none">
-                    Notebook
-                  </TabsTrigger>
                   <TabsTrigger value="database" className="w-20 flex-none">
                     Database
                   </TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
+                  <NotebookPanel
+                    allMoves={game.allMoves}
+                    ply={game.ply}
+                    evalHistory={evalHistory}
+                    onSelectPly={(p) => void navigateToPly(p)}
+                    onOpenFile={() => void handleOpenFile()}
+                    onSaveFile={() => void handleSaveFile()}
+                  />
+                </TabsContent>
 
                 <TabsContent
                   value="engine"
@@ -1565,14 +1574,6 @@ export function App() {
                   />
                 </TabsContent>
 
-                <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
-                  <NotebookPanel
-                    allMoves={game.allMoves}
-                    ply={game.ply}
-                    evalHistory={evalHistory}
-                    onSelectPly={(p) => void navigateToPly(p)}
-                  />
-                </TabsContent>
 
                 <TabsContent value="database" className="min-h-0 overflow-y-auto">
                   <DatabasePanel

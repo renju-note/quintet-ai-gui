@@ -22,7 +22,6 @@ import {
   Play,
   RotateCcw,
   Route,
-  Save,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -199,10 +198,6 @@ export interface BoardControlsProps {
   onCopyMoves: () => void;
   /** Saves the board as shown as a PNG. */
   onScreenshot: () => void;
-  /** Opens a game file. */
-  onOpenFile: () => void;
-  /** Saves the game to a file. */
-  onSaveFile: () => void;
   /** Asks for moves as text. */
   onPasteMoves: () => void;
 }
@@ -256,8 +251,6 @@ export function BoardControls({
   onSelectOverlay,
   onCopyMoves,
   onScreenshot,
-  onOpenFile,
-  onSaveFile,
   onPasteMoves,
 }: BoardControlsProps) {
   /** A game found is shown on the board: the toolbar is its line and Open. */
@@ -322,14 +315,6 @@ export function BoardControls({
               <DropdownMenuContent align="start" side="top">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>File</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={onOpenFile}>
-                    <FolderOpen />
-                    Open
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={onSaveFile}>
-                    <Save />
-                    Save
-                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={onPasteMoves}>
                     <ClipboardPaste />
                     Paste moves
