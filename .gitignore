@@ -10,3 +10,6 @@
 /app/src/engine-pkg
 /app/src-tauri/binaries
 /.engine-cache
+
+# Credentials google-github-actions/auth writes into the workspace
+gha-creds-*.json

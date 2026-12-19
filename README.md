@@ -73,7 +73,43 @@ Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → 
 
 ## Hosting
 
-The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`. Each workflow reads its project's service account key from a repository secret, `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE` and `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV`.
+The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`.
+
+The workflows deploy without a service account key: they sign in with [Workload Identity Federation](https://github.com/google-github-actions/auth#indirect-wif) (`google-github-actions/auth`) and act as a service account that may only deploy to Hosting. Each project has a workload identity pool `github` whose provider accepts only this repository (by its ID, `1473415185`) on one kind of ref: `main` in `renju-note-dev`, release tags `v*` in `renju-note`. The workflows read the provider and the service account from repository variables:
+
+| Project | Workflow | Ref | Variables |
+| --- | --- | --- | --- |
+| `renju-note-dev` | `deploy-dev` | `refs/heads/main` | `GCP_WIF_PROVIDER_RENJU_NOTE_DEV`, `GCP_SA_RENJU_NOTE_DEV` |
+| `renju-note` | `release` | `refs/tags/v*` | `GCP_WIF_PROVIDER_RENJU_NOTE`, `GCP_SA_RENJU_NOTE` |
+
+To set up a project (here `renju-note-dev`; for `renju-note`, set `PROJECT_ID=renju-note` and the condition `assertion.ref.startsWith('refs/tags/v')`):
+
+```sh
+PROJECT_ID=renju-note-dev
+REPO_ID=1473415185
+PROJECT_NUMBER=$(gcloud projects describe $PROJECT_ID --format='value(projectNumber)')
+SA=github-renju-note-v2@$PROJECT_ID.iam.gserviceaccount.com
+
+gcloud services enable iamcredentials.googleapis.com sts.googleapis.com --project=$PROJECT_ID
+gcloud iam workload-identity-pools create github --project=$PROJECT_ID --location=global \
+  --display-name="GitHub Actions"
+gcloud iam workload-identity-pools providers create-oidc renju-note-v2 \
+  --project=$PROJECT_ID --location=global --workload-identity-pool=github \
+  --issuer-uri="https://token.actions.githubusercontent.com" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository_id=assertion.repository_id,attribute.ref=assertion.ref" \
+  --attribute-condition="assertion.repository_id=='$REPO_ID' && assertion.ref=='refs/heads/main'"
+gcloud iam service-accounts create github-renju-note-v2 --project=$PROJECT_ID \
+  --display-name="GitHub Actions deploy (renju-note-v2)"
+for role in roles/firebasehosting.admin roles/serviceusage.serviceUsageConsumer roles/serviceusage.apiKeysViewer; do
+  gcloud projects add-iam-policy-binding $PROJECT_ID --member="serviceAccount:$SA" --role=$role --condition=None
+done
+gcloud iam service-accounts add-iam-policy-binding $SA --project=$PROJECT_ID \
+  --role=roles/iam.workloadIdentityUser \
+  --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository_id/$REPO_ID"
+echo "projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/renju-note-v2"  # the provider variable
+```
+
+The project `renju-note` has to be set up before the first release that deploys v2.renju-note.com.
 
 ## License
 

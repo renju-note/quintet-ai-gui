@@ -2,8 +2,13 @@
 # Firebase Hosting site `v2-renju-note-dev` in the project `renju-note-dev`
 # (v2.renju-note-dev.com; firebase.json's target `app`, .firebaserc), so that
 # main can be tried in a browser before it is released; release.yml deploys
-# releases to v2.renju-note.com. The service account key is the
-# FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV secret.
+# releases to v2.renju-note.com.
+#
+# It signs in to Google Cloud with Workload Identity Federation, without a
+# service account key: the provider (repository variable
+# GCP_WIF_PROVIDER_RENJU_NOTE_DEV) accepts only this repository's runs on
+# main, and lets them act as the deploying service account (variable
+# GCP_SA_RENJU_NOTE_DEV). See the README's "Hosting".
 name: deploy-dev
 
 on:
@@ -13,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  id-token: write # to sign in with Workload Identity Federation
 
 concurrency:
   group: deploy-dev
@@ -38,10 +44,14 @@ jobs:
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
+      # After checkout, which would delete the credentials file it writes.
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER_RENJU_NOTE_DEV }}
+          service_account: ${{ vars.GCP_SA_RENJU_NOTE_DEV }}
       - name: Deploy to v2.renju-note-dev.com
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV }}
           projectId: renju-note-dev
           target: app
           channelId: live
