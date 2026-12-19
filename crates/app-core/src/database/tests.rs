@@ -78,6 +78,7 @@ fn reads_the_lists_and_games() {
     assert_eq!((info.truncated, info.skipped), (1, 1));
     // Every game's position after each of its moves: 5 + 5 + 5 + 0 + 1.
     assert_eq!(info.positions, 16);
+    assert_eq!(info.years, vec![2001, 2020]);
     let classic = info.rules.iter().find(|r| r.id == 1).unwrap();
     assert_eq!(
         (classic.name.as_str(), classic.category, classic.games),
@@ -136,6 +137,128 @@ fn filters_by_players() {
     assert_eq!(q("yamada", "", true), vec![3, 2, 5, 4, 1]);
     assert_eq!(q("yamada", "meritee", true), vec![2, 1]);
     assert_eq!(q("meritee", "yamada", false), vec![2]);
+}
+
+#[test]
+fn filters_by_player_and_tournament_ids() {
+    let d = db();
+    let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());
+    let all = |player_ids: Vec<u32>| DatabaseQueryDto {
+        player_ids,
+        ..Default::default()
+    };
+    assert_eq!(q(all(vec![1])), vec![3, 2, 5, 4, 1]);
+    assert_eq!(q(all(vec![1, 2])), vec![2, 1]);
+    assert_eq!(q(all(vec![2, 3])), Vec::<u32>::new());
+    assert_eq!(
+        q(DatabaseQueryDto {
+            black_ids: vec![2],
+            white_ids: vec![1],
+            ..Default::default()
+        }),
+        vec![2]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            white_ids: vec![1],
+            tournament_ids: vec![20],
+            ..Default::default()
+        }),
+        vec![3, 2]
+    );
+    // Any of the tournaments.
+    assert_eq!(
+        q(DatabaseQueryDto {
+            tournament_ids: vec![10, 20],
+            black_ids: vec![3],
+            ..Default::default()
+        }),
+        vec![3]
+    );
+}
+
+#[test]
+fn filters_by_any_of_the_results() {
+    let d = db();
+    let q = |results: Vec<GameResult>| {
+        ids(&d
+            .search(&DatabaseQueryDto {
+                results,
+                ..Default::default()
+            })
+            .unwrap())
+    };
+    assert_eq!(q(vec![GameResult::Black]), vec![5, 4, 1]);
+    assert_eq!(q(vec![GameResult::White, GameResult::Draw]), vec![3, 2]);
+    assert_eq!(q(vec![]), vec![3, 2, 5, 4, 1]);
+}
+
+#[test]
+fn filters_by_keywords() {
+    let d = db();
+    let q = |keywords: &[&str]| {
+        ids(&d
+            .search(&DatabaseQueryDto {
+                keywords: keywords.iter().map(|k| k.to_string()).collect(),
+                ..Default::default()
+            })
+            .unwrap())
+    };
+    // A player's name, or the tournament's.
+    assert_eq!(q(&["SATO"]), vec![3, 5, 4]);
+    assert_eq!(q(&["old cup"]), vec![5, 4, 1]);
+    // Each keyword must be found.
+    assert_eq!(q(&["sato", "new"]), vec![3]);
+    assert_eq!(q(&["  "]), vec![3, 2, 5, 4, 1]);
+}
+
+#[test]
+fn suggests_players_and_tournaments() {
+    let d = db();
+    let names = |text: &str| {
+        d.suggest(text, 10)
+            .into_iter()
+            .map(|s| (s.kind, s.name, s.games))
+            .collect::<Vec<_>>()
+    };
+    use SuggestionKind::{Event, Player};
+    // Players at a name's start before at a word's, then elsewhere, each
+    // most played first; then tournaments, newest first.
+    assert_eq!(
+        names("o"),
+        vec![
+            (Player, "Ando O'Meritee".into(), 2),
+            (Player, "Taro Yamada".into(), 5),
+            (Player, "Hanako Sato".into(), 3),
+            (Event, "Old Cup & Open".into(), 3),
+        ]
+    );
+    assert_eq!(
+        names("cup"),
+        vec![
+            (Event, "New Cup".into(), 2),
+            (Event, "Old Cup & Open".into(), 3),
+        ]
+    );
+    // Either order of the names; the native name.
+    assert_eq!(names("yamada t"), vec![(Player, "Taro Yamada".into(), 5)]);
+    assert_eq!(names("山田"), vec![(Player, "Taro Yamada".into(), 5)]);
+    // Not by country.
+    assert!(names("jpn").is_empty());
+    assert!(names(" ").is_empty());
+    // Up to `limit` of each.
+    assert_eq!(
+        d.suggest("a", 1)
+            .into_iter()
+            .map(|s| s.kind)
+            .collect::<Vec<_>>(),
+        vec![Player]
+    );
+    assert_eq!(d.suggest("cup", 1).len(), 1);
+    let s = &d.suggest("new", 1)[0];
+    assert_eq!((s.id, s.detail.as_str()), (20, "2020-05-01"));
+    let s = &d.suggest("taro", 1)[0];
+    assert_eq!((s.id, s.detail.as_str()), (1, "JPN"));
 }
 
 #[test]

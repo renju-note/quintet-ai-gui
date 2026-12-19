@@ -5,6 +5,7 @@ import type {
   DatabaseInfoDto,
   DatabaseQueryDto,
   DatabaseSearchDto,
+  DatabaseSuggestionDto,
   EngineParamDto,
   EngineReportDto,
   GameSnapshotDto,
@@ -118,6 +119,17 @@ export class WasmEngineClient implements EngineClient {
     return this.call<DatabaseSearchDto>(this.databaseWorker, {
       op: "databaseSearch",
       query,
+    });
+  }
+
+  suggestDatabase(text: string, limit: number): Promise<DatabaseSuggestionDto[]> {
+    if (!this.databaseWorker) {
+      return Promise.reject(new Error("no database is open"));
+    }
+    return this.call<DatabaseSuggestionDto[]>(this.databaseWorker, {
+      op: "databaseSuggest",
+      text,
+      limit,
     });
   }
 

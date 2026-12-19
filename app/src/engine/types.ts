@@ -933,6 +933,8 @@ export interface DatabaseInfoDto {
   /** Games left out. */
   skipped: number;
   rules: DatabaseRuleDto[];
+  /** The years games were played in, oldest first. */
+  years: number[];
 }
 
 /** A search of the games database: every condition given must hold. */
@@ -949,8 +951,30 @@ export interface DatabaseQueryDto {
   /** Any of these rules; empty for any. */
   rules: number[];
   result: GameResultDto | null;
+  /** Any of these results; empty for any. */
+  results?: GameResultDto[];
+  /** Players who each played the game, in either colour. */
+  playerIds?: number[];
+  /** Players who each played the game with Black. */
+  blackIds?: number[];
+  /** Players who each played the game with White. */
+  whiteIds?: number[];
+  /** Any of these tournaments; empty for any. */
+  tournamentIds?: number[];
+  /** Words each found in a player's or the tournament's name. */
+  keywords?: string[];
   offset: number;
   limit: number;
+}
+
+/** A player or a tournament whose name holds what was typed. */
+export interface DatabaseSuggestionDto {
+  kind: "player" | "event";
+  id: number;
+  name: string;
+  /** A player's country (its abbreviation), or a tournament's year. */
+  detail: string;
+  games: number;
 }
 
 export interface DatabaseNextMoveDto {

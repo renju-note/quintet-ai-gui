@@ -1,12 +1,18 @@
 import {
-  CalendarDays,
   FolderOpen,
   Grid3x3,
   LoaderCircle,
-  Trophy,
-  Users,
+  SearchX,
+  SlidersHorizontal,
 } from "lucide-react";
+import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -22,13 +28,23 @@ import {
   type DatabaseGameRowDto,
   type DatabaseInfoDto,
   type DatabaseSearchDto,
+  type DatabaseSuggestionDto,
   type GameResultDto,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { conditions, type Condition } from "./DatabaseSearchDialog";
-import type { DatabaseFilters } from "./useDatabase";
+import {
+  DatabaseConditions,
+  detailedConditionsSet,
+} from "./DatabaseConditions";
+import { DatabaseTagsInput } from "./DatabaseTagsInput";
+import { Stone } from "./Stone";
+import {
+  DEFAULT_DATABASE_FILTERS,
+  filtersAreDefault,
+  type DatabaseFilters,
+} from "./useDatabase";
 
 /** The Database tab's tabs: the games found, or the moves played next. */
 export type DatabaseView = "games" | "stats";
@@ -38,6 +54,12 @@ export interface DatabasePanelProps {
   name: string;
   opening: boolean;
   filters: DatabaseFilters;
+  onChangeFilters: (f: DatabaseFilters) => void;
+  /** Up to `limit` players and tournaments whose names hold `text`. */
+  onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
+  /** Whether the detailed conditions are shown under the search box. */
+  showConditions: boolean;
+  onToggleConditions: (show: boolean) => void;
   /** The search's result for the board's position, or for no position. */
   result: DatabaseSearchDto | null;
   searching: boolean;
@@ -70,7 +92,8 @@ export function resultText(r: GameResultDto): string {
 }
 
 /** The Database tab: the games of a RIF file the user opens that meet the
- * search conditions (set in the toolbar's Search) and the moves played next
+ * players and events of its search box and the conditions under it, and
+ * the moves played next
  * in the board's position. The file is opened and closed in the toolbar's
  * menu in the time control's place. */
 export function DatabasePanel(props: DatabasePanelProps) {
@@ -98,74 +121,15 @@ export function DatabasePanel(props: DatabasePanelProps) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <Conditions {...props} info={info} />
+      <SearchBar {...props} />
+      {props.showConditions && (
+        <DatabaseConditions
+          info={info}
+          filters={props.filters}
+          onChangeFilters={props.onChangeFilters}
+        />
+      )}
       <Results {...props} />
-    </div>
-  );
-}
-
-/** A stone's colour as a small circle; a draw's as half of each. */
-export function Stone({
-  color,
-  className,
-}: {
-  color: "black" | "white" | "draw";
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block size-3 shrink-0 rounded-full border border-foreground/70",
-        color === "black" && "bg-foreground/80",
-        color === "draw" &&
-          "bg-[linear-gradient(90deg,color-mix(in_oklab,var(--foreground)_80%,transparent)_50%,transparent_50%)]",
-        className,
-      )}
-    />
-  );
-}
-
-function ConditionIcon({ kind }: { kind: Condition["kind"] }) {
-  const icon = "size-3.5 shrink-0";
-  switch (kind) {
-    case "position":
-      return <Grid3x3 className={icon} />;
-    case "players":
-      return <Users className={icon} />;
-    case "black":
-      return <Stone color="black" />;
-    case "white":
-      return <Stone color="white" />;
-    case "event":
-      return <Trophy className={icon} />;
-    case "years":
-      return <CalendarDays className={icon} />;
-    default:
-      return null;
-  }
-}
-
-/** The search conditions in one line, each by its icon; they are set in the
- * toolbar's Search. */
-function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
-  const list = conditions(props.filters, props.info);
-  return (
-    <div className="flex min-w-0 items-center gap-x-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
-      {list.length === 0 ? (
-        <span>All games</span>
-      ) : (
-        list.map((c) => (
-          <span
-            key={`${c.kind}-${c.label}`}
-            className="flex min-w-0 items-center gap-1"
-            title={c.text ? `${c.label}: ${c.text}` : c.label}
-          >
-            <ConditionIcon kind={c.kind} />
-            {c.text && <span className="truncate">{c.text}</span>}
-          </span>
-        ))
-      )}
     </div>
   );
 }
@@ -223,8 +187,7 @@ function Results(props: DatabasePanelProps) {
         <TabsContent value="stats">
           {!props.filters.usePosition ? (
             <Empty>
-              The moves played next are counted with Board position in
-              Search.
+              The moves played next are counted with Position on.
             </Empty>
           ) : r.nextMoves.length > 0 ? (
             <NextMoves {...props} result={r} />
@@ -233,6 +196,93 @@ function Results(props: DatabasePanelProps) {
           )}
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/** A toggle with a tooltip; the span keeps the tooltip's data-state off the
+ * toggle, whose own data-state="on" colours it. */
+function TooltipToggle({
+  tooltip,
+  ...props
+}: React.ComponentProps<typeof Toggle> & { tooltip: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex">
+          <Toggle
+            variant="outline"
+            aria-label={tooltip}
+            {...props}
+            className={cn(MATE_TOGGLE_ON_CLASS, props.className)}
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The search box, between the position's toggle and the buttons of the
+ * detailed conditions and of Reset. */
+function SearchBar(props: DatabasePanelProps) {
+  const f = props.filters;
+  const detailed = detailedConditionsSet(f);
+  return (
+    <div className="flex items-start gap-1.5">
+      <TooltipToggle
+        tooltip={
+          f.usePosition
+            ? "Position: the games that reach the board's position"
+            : "Position: off, the games in any position"
+        }
+        pressed={f.usePosition}
+        onPressedChange={(usePosition) =>
+          props.onChangeFilters({ ...f, usePosition })
+        }
+      >
+        <Grid3x3 />
+      </TooltipToggle>
+      <div className="min-w-0 flex-1">
+        <DatabaseTagsInput
+          tags={f.tags}
+          onChangeTags={(tags) => props.onChangeFilters({ ...f, tags })}
+          onSuggest={props.onSuggest}
+        />
+      </div>
+      <TooltipToggle
+        tooltip={
+          props.showConditions
+            ? "Hide the rule, years and result"
+            : "Rule, years and result"
+        }
+        className="relative"
+        pressed={props.showConditions}
+        onPressedChange={props.onToggleConditions}
+      >
+        <SlidersHorizontal />
+        {detailed && !props.showConditions && (
+          // The conditions hidden are set.
+          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-purple-500" />
+        )}
+      </TooltipToggle>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* A span keeps the tooltip while the button is disabled. */}
+          <span className="flex">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Reset the search conditions"
+              disabled={filtersAreDefault(f)}
+              onClick={() => props.onChangeFilters(DEFAULT_DATABASE_FILTERS)}
+            >
+              <SearchX />
+            </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Reset the search conditions</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

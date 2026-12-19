@@ -5,6 +5,7 @@ import type {
   DatabaseInfoDto,
   DatabaseQueryDto,
   DatabaseSearchDto,
+  DatabaseSuggestionDto,
   GameResultDto,
   PointDto,
 } from "@/engine/types";
@@ -19,31 +20,54 @@ import {
 /** The rules a search keeps: all, RenjuNet's categories, or one rule's id. */
 export type RuleFilter = "all" | "renju" | "gomoku" | `${number}`;
 
-/** The Database tab's search form, as typed. */
+/** The colour a player's tag asks for. */
+export type PlayerColor = "any" | "black" | "white";
+
+/** One tag of the search box: a player or tournament picked from the
+ * suggestions, or text kept as a keyword. */
+export type DatabaseTag =
+  | { kind: "player"; id: number; name: string; color: PlayerColor }
+  | { kind: "event"; id: number; name: string }
+  | { kind: "keyword"; text: string };
+
+/** The Database tab's search, as set. */
 export interface DatabaseFilters {
   /** Only the games that reach the board's position. */
   usePosition: boolean;
-  black: string;
-  white: string;
-  ignoreColors: boolean;
-  tournament: string;
+  /** The search box's tags: every player's and keyword's must hold, and
+   * any one event's. */
+  tags: DatabaseTag[];
   yearFrom: string;
   yearTo: string;
   rule: RuleFilter;
-  result: GameResultDto | "any";
+  /** Any of these results; none for any. */
+  results: DecidedResult[];
 }
+
+/** A result a search can ask for. */
+export type DecidedResult = Exclude<GameResultDto, "unknown">;
 
 export const DEFAULT_DATABASE_FILTERS: DatabaseFilters = {
   usePosition: true,
-  black: "",
-  white: "",
-  ignoreColors: true,
-  tournament: "",
+  tags: [],
   yearFrom: "",
   yearTo: "",
   rule: "all",
-  result: "any",
+  results: [],
 };
+
+/** Whether the search conditions are the defaults, as typed or not. */
+export function filtersAreDefault(f: DatabaseFilters): boolean {
+  const d = DEFAULT_DATABASE_FILTERS;
+  return (
+    f.usePosition === d.usePosition &&
+    f.tags.length === 0 &&
+    f.yearFrom.trim() === d.yearFrom &&
+    f.yearTo.trim() === d.yearTo &&
+    f.rule === d.rule &&
+    f.results.length === 0
+  );
+}
 
 const PAGE = 100;
 /** How long typing pauses before a search. */
@@ -57,6 +81,8 @@ export interface DatabaseState {
   opening: boolean;
   filters: DatabaseFilters;
   setFilters: (f: DatabaseFilters) => void;
+  /** Up to `limit` players and tournaments whose names hold `text`. */
+  suggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
   /** The latest search's result, with the position it was for. */
   result: DatabaseSearchDto | null;
   resultKey: string | null;
@@ -85,6 +111,17 @@ function ruleIds(info: DatabaseInfoDto, rule: RuleFilter): number[] {
     default:
       return [Number(rule)];
   }
+}
+
+/** The ids of the tags of `kind` (and, for players, `color`). */
+function tagIds(
+  tags: DatabaseTag[],
+  kind: "player" | "event",
+  color?: PlayerColor,
+): number[] {
+  return tags.flatMap((t) =>
+    t.kind === kind && (t.kind !== "player" || t.color === color) ? [t.id] : [],
+  );
 }
 
 function errorText(err: unknown): string {
@@ -121,14 +158,22 @@ export function useDatabase(
     if (info === null) return null;
     return {
       position,
-      black: filters.black,
-      white: filters.white,
-      ignoreColors: filters.ignoreColors,
-      tournament: filters.tournament,
+      black: "",
+      white: "",
+      ignoreColors: true,
+      tournament: "",
+      playerIds: tagIds(filters.tags, "player", "any"),
+      blackIds: tagIds(filters.tags, "player", "black"),
+      whiteIds: tagIds(filters.tags, "player", "white"),
+      tournamentIds: tagIds(filters.tags, "event"),
+      keywords: filters.tags.flatMap((t) =>
+        t.kind === "keyword" ? [t.text] : [],
+      ),
       yearFrom: year(filters.yearFrom),
       yearTo: year(filters.yearTo),
       rules: ruleIds(info, filters.rule),
-      result: filters.result === "any" ? null : filters.result,
+      result: null,
+      results: filters.results,
       offset: 0,
       limit: PAGE,
     };
@@ -178,6 +223,11 @@ export function useDatabase(
         }),
       );
   }, [client, query, result]);
+
+  const suggest = useCallback(
+    (text: string, limit: number) => client.suggestDatabase(text, limit),
+    [client],
+  );
 
   const opened = useCallback(
     (next: DatabaseInfoDto, fileName: string, again = false) => {
@@ -280,6 +330,7 @@ export function useDatabase(
     opening,
     filters,
     setFilters,
+    suggest,
     result,
     resultKey,
     searching,

@@ -125,6 +125,13 @@ pub fn database_search(query_json: &str) -> Result<String, JsValue> {
     with_database(|db| db.search(&query))
 }
 
+/// Up to `limit` players and tournaments whose names hold `text`, as a
+/// `DatabaseSuggestionDto` array JSON string.
+#[wasm_bindgen]
+pub fn database_suggest(text: &str, limit: usize) -> Result<String, JsValue> {
+    with_database(|db| Ok(db.suggest(text, limit)))
+}
+
 /// The database's game at `index` as a `DatabaseGameDto` JSON string,
 /// turned to the orientation of `position_json` (a `PointDto` array) if
 /// given.

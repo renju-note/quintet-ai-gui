@@ -23,8 +23,6 @@ import {
   RotateCcw,
   Route,
   Save,
-  Search,
-  SearchX,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -87,7 +85,7 @@ const MATE_NAV_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 /** Play's colours, in Auto mode and in Mate mode. */
 /** The mate line's toggle when on: purple, like the arrows in Mate mode. */
-const MATE_TOGGLE_ON_CLASS =
+export const MATE_TOGGLE_ON_CLASS =
   "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
 const STOP_CLASS =
@@ -128,12 +126,10 @@ export interface DatabaseControls {
   opening: boolean;
   onOpen: () => void;
   onClose: () => void;
-  /** Opens the search conditions. */
-  onOpenSearch: () => void;
-  /** Conditions other than the defaults are set: Reset is on. */
-  searchSet: boolean;
-  /** Sets the search conditions back to the defaults. */
-  onResetSearch: () => void;
+  /** The next move played most in the board's position, if any. */
+  mostPlayed: string | null;
+  /** Plays that move. */
+  onPlayMostPlayed: () => void;
   /** The moves played next are on the board. */
   showMarks: boolean;
   onToggleMarks: () => void;
@@ -174,8 +170,8 @@ export interface BoardControlsProps {
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
   /** In the Database tab: the database's menu takes the preset menu's
-   * place, Search Start's, and the next moves' toggle and Reset of the
-   * search conditions the overlay menu's. */
+   * place, Play (the next move played most) Start's, and the next moves'
+   * toggle the overlay menu's. */
   database: DatabaseControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
@@ -707,19 +703,20 @@ export function BoardControls({
               {/* A span keeps the tooltip while the button is disabled. */}
               <span>
                 <Button
-                  className="w-28 max-sm:w-24"
-                  disabled={database.file === null}
-                  onClick={database.onOpenSearch}
+                  variant="outline"
+                  className={cn("w-28 max-sm:w-24", PLAY_CLASS)}
+                  disabled={database.mostPlayed === null}
+                  onClick={database.onPlayMostPlayed}
                 >
-                  <Search />
-                  Search
+                  <Play className="fill-current" />
+                  Play
                 </Button>
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              {database.file === null
-                ? "Open a database to search it"
-                : "Search by position, player, event, year, rule and result"}
+              {database.mostPlayed === null
+                ? "No next move in the database for this position"
+                : `Play the next move played most: ${database.mostPlayed}`}
             </TooltipContent>
           </Tooltip>
         ) : (
@@ -767,13 +764,6 @@ export function BoardControls({
                       : "Next moves: not on the board"}
                   </TooltipContent>
                 </Tooltip>
-                <IconButton
-                  label="Reset the search conditions"
-                  disabled={!database.searchSet}
-                  onClick={database.onResetSearch}
-                >
-                  <SearchX />
-                </IconButton>
               </div>
             ) : mate !== null ? (
               <div className="flex items-center gap-1">

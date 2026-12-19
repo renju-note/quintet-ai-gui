@@ -25,6 +25,7 @@ type WorkerRequest =
     }
   | { reqId: number; op: "databaseLoad"; bytes: ArrayBuffer }
   | { reqId: number; op: "databaseSearch"; query: DatabaseQueryDto }
+  | { reqId: number; op: "databaseSuggest"; text: string; limit: number }
   | {
       reqId: number;
       op: "databaseGame";
@@ -201,6 +202,12 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         reply(
           msg.reqId,
           JSON.parse((await loadGui()).database_search(JSON.stringify(msg.query))),
+        );
+        break;
+      case "databaseSuggest":
+        reply(
+          msg.reqId,
+          JSON.parse((await loadGui()).database_suggest(msg.text, msg.limit)),
         );
         break;
       case "databaseGame":

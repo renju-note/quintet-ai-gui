@@ -42,6 +42,12 @@ struct Player {
     /// What a player query is looked for in: both orders of the names and
     /// the native name, lowercased.
     search: String,
+    /// What a suggestion is looked for in: `search` without the country.
+    names: String,
+    /// The country's abbreviation, or empty.
+    country: String,
+    /// The games played.
+    games: usize,
 }
 
 struct Tournament {
@@ -50,6 +56,8 @@ struct Tournament {
     year: u16,
     /// `YYYY-MM-DD`, or empty.
     start: String,
+    /// The games played.
+    games: usize,
 }
 
 struct Rule {
@@ -109,6 +117,8 @@ pub struct DatabaseInfoDto {
     /// Games left out: without an id, or with moves that are not moves.
     pub skipped: usize,
     pub rules: Vec<DatabaseRuleDto>,
+    /// The years games were played in, oldest first.
+    pub years: Vec<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -142,6 +152,18 @@ pub struct DatabaseQueryDto {
     /// Any of these rules; empty for any rule.
     pub rules: Vec<u32>,
     pub result: Option<GameResult>,
+    /// Any of these results; empty for any.
+    pub results: Vec<GameResult>,
+    /// Players who each played the game, in either colour.
+    pub player_ids: Vec<u32>,
+    /// Players who each played the game with Black.
+    pub black_ids: Vec<u32>,
+    /// Players who each played the game with White.
+    pub white_ids: Vec<u32>,
+    /// Any of these tournaments; empty for any.
+    pub tournament_ids: Vec<u32>,
+    /// Words each found in a player's or the tournament's name, in any case.
+    pub keywords: Vec<String>,
     /// The page of games wanted.
     pub offset: usize,
     pub limit: usize,
@@ -195,6 +217,25 @@ pub struct DatabaseGameRowDto {
     pub next: Option<PointDto>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SuggestionKind {
+    Player,
+    Event,
+}
+
+/// A player or a tournament whose name holds what was typed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatabaseSuggestionDto {
+    pub kind: SuggestionKind,
+    pub id: u32,
+    pub name: String,
+    /// A player's country (its abbreviation), or a tournament's year.
+    pub detail: String,
+    pub games: usize,
+}
+
 /// One game, its moves ready for the board.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -232,7 +273,7 @@ impl Database {
     }
 
     fn from_rif(r: rif::Rif) -> Self {
-        let players = r
+        let mut players = r
             .players
             .into_iter()
             .map(|(id, p)| {
@@ -242,15 +283,26 @@ impl Database {
                     search.push('\n');
                     search.push_str(&p.native_name);
                 }
+                let names = search.to_lowercase();
                 if let Some(c) = r.countries.get(&p.country).filter(|c| !c.is_empty()) {
                     search.push('\n');
                     search.push_str(c);
                 }
                 let search = search.to_lowercase();
-                (id, Player { display, search })
+                let country = r.countries.get(&p.country).cloned().unwrap_or_default();
+                (
+                    id,
+                    Player {
+                        display,
+                        search,
+                        names,
+                        country,
+                        games: 0,
+                    },
+                )
             })
-            .collect();
-        let tournaments = r
+            .collect::<HashMap<_, _>>();
+        let mut tournaments = r
             .tournaments
             .into_iter()
             .map(|(id, t)| {
@@ -262,6 +314,7 @@ impl Database {
                         search,
                         year: t.year,
                         start: t.start,
+                        games: 0,
                     },
                 )
             })
@@ -287,6 +340,16 @@ impl Database {
                 moves_len: g.moves_len,
             })
             .collect();
+        for g in &games {
+            for id in [g.black, g.white] {
+                if let Some(p) = players.get_mut(&id) {
+                    p.games += 1;
+                }
+            }
+            if let Some(t) = tournaments.get_mut(&g.tournament) {
+                t.games += 1;
+            }
+        }
         let mut order: Vec<u32> = (0..games.len() as u32).collect();
         order.sort_by(|&a, &b| {
             let (ga, gb) = (&games[a as usize], &games[b as usize]);
@@ -336,6 +399,14 @@ impl Database {
         for g in &self.games {
             *counts.entry(g.rule).or_default() += 1;
         }
+        let mut years: Vec<u16> = self
+            .tournaments
+            .values()
+            .filter(|t| t.games > 0 && t.year > 0)
+            .map(|t| t.year)
+            .collect();
+        years.sort_unstable();
+        years.dedup();
         DatabaseInfoDto {
             date: self.date.clone(),
             games: self.games.len(),
@@ -354,7 +425,71 @@ impl Database {
                     games: counts.get(&r.id).copied().unwrap_or(0),
                 })
                 .collect(),
+            years,
         }
+    }
+
+    /// Up to `limit` players and up to `limit` tournaments whose names
+    /// hold `text`: the players, those whose names start with it first,
+    /// then those with a word that does, each most played first; then the
+    /// tournaments, newest first.
+    pub fn suggest(&self, text: &str, limit: usize) -> Vec<DatabaseSuggestionDto> {
+        let text = text.trim().to_lowercase();
+        if text.is_empty() {
+            return vec![];
+        }
+        let mut players: Vec<(u8, u32, &Player)> = self
+            .players
+            .iter()
+            .filter(|(_, p)| p.games > 0)
+            .filter_map(|(&id, p)| Some((match_rank(&p.names, &text)?, id, p)))
+            .collect();
+        players.sort_by(|(ra, ia, a), (rb, ib, b)| {
+            ra.cmp(rb)
+                .then(b.games.cmp(&a.games))
+                .then(a.display.cmp(&b.display))
+                .then(ia.cmp(ib))
+        });
+        let mut tournaments: Vec<(u32, &Tournament)> = self
+            .tournaments
+            .iter()
+            .filter(|(_, t)| t.games > 0 && t.search.contains(&text))
+            .map(|(&id, t)| (id, t))
+            .collect();
+        tournaments.sort_by(|(ia, a), (ib, b)| {
+            (b.year, &b.start)
+                .cmp(&(a.year, &a.start))
+                .then(a.name.cmp(&b.name))
+                .then(ia.cmp(ib))
+        });
+        let players = players
+            .into_iter()
+            .take(limit)
+            .map(|(_, id, p)| DatabaseSuggestionDto {
+                kind: SuggestionKind::Player,
+                id,
+                name: p.display.clone(),
+                detail: p.country.clone(),
+                games: p.games,
+            });
+        let tournaments =
+            tournaments
+                .into_iter()
+                .take(limit)
+                .map(|(id, t)| DatabaseSuggestionDto {
+                    kind: SuggestionKind::Event,
+                    id,
+                    name: t.name.clone(),
+                    detail: if !t.start.is_empty() {
+                        t.start.clone()
+                    } else if t.year > 0 {
+                        t.year.to_string()
+                    } else {
+                        String::new()
+                    },
+                    games: t.games,
+                });
+        players.chain(tournaments).collect()
     }
 
     fn game_moves(&self, g: &GameEntry) -> &[u8] {
@@ -592,6 +727,26 @@ fn position_codes(moves: Option<&[PointDto]>) -> Vec<u8> {
         .collect()
 }
 
+/// How well `text` is found in `search`, a name's lines lowercased: 0 at
+/// the start of a line, 1 at the start of a word, 2 elsewhere; `None` if
+/// not at all.
+fn match_rank(search: &str, text: &str) -> Option<u8> {
+    let mut best = None;
+    for (i, _) in search.match_indices(text) {
+        let before = search[..i].chars().next_back();
+        let rank = match before {
+            None | Some('\n') => 0,
+            Some(c) if !c.is_alphanumeric() => 1,
+            _ => 2,
+        };
+        best = Some(best.map_or(rank, |b: u8| b.min(rank)));
+        if rank == 0 {
+            break;
+        }
+    }
+    best
+}
+
 /// A query's conditions on a game's players, tournament, rule and
 /// result, with the players and tournaments that match worked out once.
 struct Filter<'a> {
@@ -599,6 +754,8 @@ struct Filter<'a> {
     black: Option<Vec<bool>>,
     white: Option<Vec<bool>>,
     tournaments: Option<HashMap<u32, bool>>,
+    /// For each keyword: the players and the tournaments it is found in.
+    keywords: Vec<(Vec<bool>, HashMap<u32, bool>)>,
     year: Option<(u16, u16)>,
     db: &'a Database,
 }
@@ -623,6 +780,24 @@ impl<'a> Filter<'a> {
                 .map(|(&id, t)| (id, t.search.contains(&tournament)))
                 .collect()
         });
+        let keywords = q
+            .keywords
+            .iter()
+            .map(|k| k.trim().to_lowercase())
+            .filter(|k| !k.is_empty())
+            .map(|k| {
+                let mut ids = vec![false; max_id + 1];
+                for (&id, p) in &db.players {
+                    ids[id as usize] = p.search.contains(&k);
+                }
+                let ts = db
+                    .tournaments
+                    .iter()
+                    .map(|(&id, t)| (id, t.search.contains(&k)))
+                    .collect();
+                (ids, ts)
+            })
+            .collect();
         let year = (q.year_from.is_some() || q.year_to.is_some())
             .then(|| (q.year_from.unwrap_or(0), q.year_to.unwrap_or(u16::MAX)));
         Self {
@@ -630,6 +805,7 @@ impl<'a> Filter<'a> {
             black: players(&q.black),
             white: players(&q.white),
             tournaments,
+            keywords,
             year,
             db,
         }
@@ -649,10 +825,33 @@ impl<'a> Filter<'a> {
         if !players {
             return false;
         }
+        let q = self.q;
+        if !q
+            .player_ids
+            .iter()
+            .all(|&id| g.black == id || g.white == id)
+            || !q.black_ids.iter().all(|&id| g.black == id)
+            || !q.white_ids.iter().all(|&id| g.white == id)
+        {
+            return false;
+        }
+        if !q.tournament_ids.is_empty() && !q.tournament_ids.contains(&g.tournament) {
+            return false;
+        }
+        let found = |(ps, ts): &(Vec<bool>, HashMap<u32, bool>)| {
+            let player = |id: u32| ps.get(id as usize).copied().unwrap_or(false);
+            player(g.black) || player(g.white) || ts.get(&g.tournament).copied().unwrap_or(false)
+        };
+        if !self.keywords.iter().all(found) {
+            return false;
+        }
         if !self.q.rules.is_empty() && !self.q.rules.contains(&g.rule) {
             return false;
         }
         if self.q.result.is_some_and(|r| r != g.result) {
+            return false;
+        }
+        if !self.q.results.is_empty() && !self.q.results.contains(&g.result) {
             return false;
         }
         if let Some(ts) = &self.tournaments
