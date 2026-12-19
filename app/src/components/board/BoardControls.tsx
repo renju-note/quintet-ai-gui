@@ -58,6 +58,7 @@ import {
   type PresetDto,
   type SolveModeDto,
 } from "@/engine/types";
+import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 import { BOARD_COLORS, type BoardColor } from "./BoardView";
 
@@ -156,6 +157,11 @@ const LABELLED_ICON_BUTTON =
   "w-9 has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-3";
 const BUTTON_LABEL = "hidden @md:inline";
 
+export interface TabControls {
+  tab: TabId;
+  onSelectTab: (tab: TabId) => void;
+}
+
 export interface BoardControlsProps {
   canUndo: boolean;
   canRedo: boolean;
@@ -165,6 +171,10 @@ export interface BoardControlsProps {
   /** In landscape, the choice of the board's side; `null` in portrait, where
    * the board stands above the tabs. */
   layout: LayoutControls | null;
+  /** In portrait, where the tab bar is hidden: the button at the right end
+   * that shows the current tab and switches to another; `null` in
+   * landscape. */
+  tabs: TabControls | null;
   presets: PresetDto[];
   preset: PresetDto | null;
   overlay: BoardOverlay;
@@ -233,6 +243,7 @@ export function BoardControls({
   showForbiddens,
   boardColor,
   layout,
+  tabs,
   presets,
   preset,
   overlay,
@@ -464,6 +475,7 @@ export function BoardControls({
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
+            {tabs && <TabMenu tabs={tabs} />}
           </div>
         </div>
       </div>
@@ -888,6 +900,47 @@ function DatabaseMenu({ database }: { database: DatabaseControls }) {
             <X />
             Close
           </DropdownMenuItem>
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** The tab switcher of portrait: the current tab's icon on a grey button,
+ * opening the list of tabs. */
+function TabMenu({ tabs }: { tabs: TabControls }) {
+  const current = TABS.find((t) => t.id === tabs.tab) ?? TABS[0];
+  const Icon = current.icon;
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={`Tab: ${current.label}`}
+            >
+              <Icon />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>{current.label}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" side="top">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Tabs</DropdownMenuLabel>
+          <DropdownMenuRadioGroup
+            value={tabs.tab}
+            onValueChange={(id) => tabs.onSelectTab(id as TabId)}
+          >
+            {TABS.map(({ id, label, icon: TabIcon }) => (
+              <DropdownMenuRadioItem key={id} value={id}>
+                <TabIcon />
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
         </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>

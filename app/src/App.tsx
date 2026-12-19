@@ -68,6 +68,7 @@ import {
 } from "@/engine/types";
 import { downloadBlob, svgToPng } from "@/lib/image";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { TABS, type TabId } from "@/lib/tabs";
 import { cn } from "@/lib/utils";
 
 interface ThinkingState {
@@ -169,7 +170,7 @@ export function App() {
     INITIAL_PLAYER,
     INITIAL_PLAYER,
   ]);
-  const [tab, setTab] = useState("notebook");
+  const [tab, setTab] = useState<TabId>("notebook");
   /** The per-colour settings, opened by "Custom" in the time control menu. */
   const [settingsOpen, setSettingsOpen] = useState(false);
   const portrait = useMediaQuery("(orientation: portrait)");
@@ -1165,7 +1166,7 @@ export function App() {
 
   /** Entering the Mate tab stops the engine: Solve takes Start's place there.
    * Leaving it ends Mate mode, the board back as it was before. */
-  const changeTab = (next: string) => {
+  const changeTab = (next: TabId) => {
     if (next === "mate" && tab !== "mate") {
       stopAutoPlay();
       if (thinkingRef.current?.kind === "search") void stopSearch();
@@ -1459,6 +1460,7 @@ export function App() {
                       ? null
                       : { boardSide, onSelectBoardSide: setBoardSide }
                   }
+                  tabs={portrait ? { tab, onSelectTab: changeTab } : null}
                   presets={presets}
                   preset={boardPresetOf(players, presets)}
                   overlay={overlay}
@@ -1571,25 +1573,21 @@ export function App() {
             <section className="flex h-full min-h-0 flex-col gap-4 overflow-hidden p-4 portrait:h-auto portrait:flex-1 portrait:px-2 portrait:pt-3">
               <Tabs
                 value={tab}
-                onValueChange={changeTab}
+                onValueChange={(v) => changeTab(v as TabId)}
                 className="min-h-0 flex-1"
               >
+                {/* In portrait the toolbar's tab button stands in for the
+                  bar, leaving the tab its height. */}
                 <TabsList
                   variant="line"
-                  className="w-full justify-start border-b p-0 [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
+                  className="w-full justify-start border-b p-0 portrait:hidden [&_[data-slot=tabs-trigger]]:h-full [&_[data-slot=tabs-trigger]]:after:bottom-[-1px]"
                 >
-                  <TabsTrigger value="notebook" className="w-20 flex-none">
-                    Notebook
-                  </TabsTrigger>
-                  <TabsTrigger value="engine" className="w-20 flex-none">
-                    Engine
-                  </TabsTrigger>
-                  <TabsTrigger value="mate" className="w-20 flex-none">
-                    Mate
-                  </TabsTrigger>
-                  <TabsTrigger value="database" className="w-20 flex-none">
-                    Database
-                  </TabsTrigger>
+                  {TABS.map(({ id, label, icon: Icon }) => (
+                    <TabsTrigger key={id} value={id} className="flex-none px-3">
+                      <Icon />
+                      {label}
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
 
                 <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
