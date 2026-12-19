@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   FolderOpen,
   Grid3x3,
@@ -76,6 +77,8 @@ export interface DatabasePanelProps {
   /** The game shown over the board, if any. */
   previewIndex: number | null;
   onLoadMore: () => void;
+  /** The file's menu, at the start of the search row. */
+  menu?: ReactNode;
 }
 
 export function resultText(r: GameResultDto): string {
@@ -94,8 +97,8 @@ export function resultText(r: GameResultDto): string {
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, and
  * the moves played next
- * in the board's position. With a file open, the menu above the tab
- * (`DatabaseMenu`) opens another or closes it. */
+ * in the board's position. With a file open, the menu at the start of the
+ * search row (`DatabaseMenu`) opens another or closes it. */
 export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {
@@ -230,6 +233,7 @@ function SearchBar(props: DatabasePanelProps) {
   const detailed = detailedConditionsSet(f);
   return (
     <div className="flex items-start gap-1.5">
+      {props.menu}
       <TooltipToggle
         tooltip={
           f.usePosition

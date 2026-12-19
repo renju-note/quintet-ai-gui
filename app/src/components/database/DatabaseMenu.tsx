@@ -1,4 +1,4 @@
-import { ChevronDown, Database, FolderOpen, LoaderCircle, X } from "lucide-react";
+import { Database, FolderOpen, LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -24,8 +24,8 @@ export interface DatabaseMenuProps {
   onClose: () => void;
 }
 
-/** The menu at the top of the Database tab: the open file, and Open and
- * Close. */
+/** The Database tab's file menu, an icon at the start of its search row:
+ * the open file, and Open and Close. */
 export function DatabaseMenu(database: DatabaseMenuProps) {
   const { file } = database;
   return (
@@ -33,27 +33,17 @@ export function DatabaseMenu(database: DatabaseMenuProps) {
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="max-w-full min-w-0">
+            <Button variant="outline" size="icon" aria-label="Database">
               {database.opening ? (
                 <LoaderCircle className="animate-spin" />
               ) : (
                 <Database />
               )}
-              <span className="truncate tabular-nums">
-                {database.opening
-                  ? "Reading…"
-                  : file === null
-                    ? "Database"
-                    : file.date || file.name}
-              </span>
-              <ChevronDown />
             </Button>
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent>
-          {file === null
-            ? "Database: none open"
-            : "Database: the date of its games"}
+          {file === null ? "Database: none open" : `Database: ${file.name}`}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="start" side="bottom" className="w-64">

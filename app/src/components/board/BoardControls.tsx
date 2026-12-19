@@ -20,7 +20,6 @@ import {
   Route,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Square,
   Target,
   X,
@@ -81,8 +80,6 @@ export interface MateControls {
   /** The whole mate line on the board, or only its next move. */
   showLine: boolean;
   onToggleShowLine: () => void;
-  /** Opens the solver's parameters. */
-  onOpenSettings: () => void;
   /** The Mate tab's settings are valid and nothing runs. */
   canSolve: boolean;
   /** The solver is running: Stop is shown. */
@@ -157,8 +154,8 @@ export interface BoardControlsProps {
   tabs: TabControls | null;
   overlay: BoardOverlay;
   /** In the Mate tab: Solve (or Stop while it runs) takes Start's place, and
-   * the mate line's toggle and the solver's settings the overlay menu's, the
-   * engine and its overlay being unused there. */
+   * the mate line's toggle the overlay menu's, the engine and its overlay
+   * being unused there. */
   mate: MateControls | null;
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
@@ -660,12 +657,6 @@ export function BoardControls({
                       : "Mate line: only its next move on the board"}
                   </TooltipContent>
                 </Tooltip>
-                <IconButton
-                  label="Mate solver settings"
-                  onClick={mate.onOpenSettings}
-                >
-                  <SlidersHorizontal />
-                </IconButton>
               </div>
             ) : (
               <DropdownMenu>

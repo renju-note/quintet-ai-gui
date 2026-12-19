@@ -8,7 +8,7 @@ import {
   type MateForm,
 } from "@/components/analysis/MatePanel";
 import { PositionSummary } from "@/components/analysis/PositionSummary";
-import { SolveModeMenu } from "@/components/analysis/SolveModeMenu";
+import { MateBar } from "@/components/analysis/MateBar";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import {
   BoardControls,
@@ -16,7 +16,7 @@ import {
 } from "@/components/board/BoardControls";
 import { BoardView, type BoardColor } from "@/components/board/BoardView";
 import { DatabaseMenu } from "@/components/database/DatabaseMenu";
-import { PresetMenu } from "@/components/settings/PresetMenu";
+import { PresetBar } from "@/components/settings/PresetBar";
 import {
   PasteMovesDialog,
   PickGameDialog,
@@ -1354,9 +1354,9 @@ export function App() {
     void file.text().then((txt) => loadFileText(txt, file.name));
   };
 
-  /** The engine's time control, at the top of the Notebook and Engine tabs. */
-  const presetMenu = (
-    <PresetMenu
+  /** The engine's time control, at the top of the Engine tab. */
+  const presetBar = (
+    <PresetBar
       presets={presets}
       preset={boardPresetOf(players, presets)}
       onSelectPreset={(p) =>
@@ -1494,7 +1494,6 @@ export function App() {
                       ? {
                           showLine: showMateLine,
                           onToggleShowLine: () => setShowMateLine((v) => !v),
-                          onOpenSettings: () => setMateSettingsOpen(true),
                           canSolve: solveBlocked === null,
                           solving: thinking?.kind === "mate",
                           solveBlocked,
@@ -1590,7 +1589,6 @@ export function App() {
                     onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}
-                    leading={presetMenu}
                   />
                 </TabsContent>
 
@@ -1600,7 +1598,7 @@ export function App() {
                   // with the table instead of squeezing it.
                   className="flex min-h-0 flex-col gap-4 overflow-hidden portrait:overflow-y-auto"
                 >
-                  <div className="flex shrink-0">{presetMenu}</div>
+                  <div className="shrink-0">{presetBar}</div>
                   <div className="shrink-0">
                     <PositionSummary current={currentAnalysis} />
                   </div>
@@ -1618,12 +1616,13 @@ export function App() {
                   value="mate"
                   className="flex min-h-0 flex-col gap-4 overflow-y-auto"
                 >
-                  <div className="flex shrink-0">
-                    <SolveModeMenu
+                  <div className="shrink-0">
+                    <MateBar
                       mode={mateForm.mode}
                       onSelectMode={(mode) =>
                         setMateForm((f) => ({ ...f, mode }))
                       }
+                      onOpenSettings={() => setMateSettingsOpen(true)}
                     />
                   </div>
                   <MatePanel
@@ -1643,31 +1642,26 @@ export function App() {
                 </TabsContent>
 
 
-                <TabsContent
-                  value="database"
-                  className="flex min-h-0 flex-col gap-4 overflow-y-auto"
-                >
-                  {/* With no file open, the tab's own Open button is all
-                    there is to do. */}
-                  {database.info !== null && (
-                    <div className="flex min-w-0 shrink-0">
-                      <DatabaseMenu
-                        file={{
-                          name: database.name,
-                          games: database.info.games,
-                          date: database.info.date,
-                        }}
-                        opening={database.opening}
-                        onOpen={database.open}
-                        onClose={() => {
-                          closeDatabasePreview();
-                          setCandidateFocus(null);
-                          database.close();
-                        }}
-                      />
-                    </div>
-                  )}
+                <TabsContent value="database" className="min-h-0 overflow-y-auto">
                   <DatabasePanel
+                    menu={
+                      database.info !== null && (
+                        <DatabaseMenu
+                          file={{
+                            name: database.name,
+                            games: database.info.games,
+                            date: database.info.date,
+                          }}
+                          opening={database.opening}
+                          onOpen={database.open}
+                          onClose={() => {
+                            closeDatabasePreview();
+                            setCandidateFocus(null);
+                            database.close();
+                          }}
+                        />
+                      )
+                    }
                     info={database.info}
                     name={database.name}
                     opening={database.opening}
