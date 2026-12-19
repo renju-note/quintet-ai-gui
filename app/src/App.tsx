@@ -8,12 +8,15 @@ import {
   type MateForm,
 } from "@/components/analysis/MatePanel";
 import { PositionSummary } from "@/components/analysis/PositionSummary";
+import { SolveModeMenu } from "@/components/analysis/SolveModeMenu";
 import { RootMovesTable } from "@/components/analysis/RootMovesTable";
 import {
   BoardControls,
   type BoardSide,
 } from "@/components/board/BoardControls";
 import { BoardView, type BoardColor } from "@/components/board/BoardView";
+import { DatabaseMenu } from "@/components/database/DatabaseMenu";
+import { PresetMenu } from "@/components/settings/PresetMenu";
 import {
   PasteMovesDialog,
   PickGameDialog,
@@ -1351,6 +1354,30 @@ export function App() {
     void file.text().then((txt) => loadFileText(txt, file.name));
   };
 
+  /** The engine's time control, at the top of the Notebook and Engine tabs. */
+  const presetMenu = (
+    <PresetMenu
+      presets={presets}
+      preset={boardPresetOf(players, presets)}
+      onSelectPreset={(p) =>
+        // A colour set to Manual stays so.
+        setPlayers((prev) => [
+          {
+            ...playerFromPreset(p, prev[0].externalCommand),
+            manual: prev[0].manual,
+          },
+          {
+            ...playerFromPreset(p, prev[1].externalCommand),
+            manual: prev[1].manual,
+          },
+        ])
+      }
+      // After the menu has closed and given focus back to its button, so
+      // that the dialog keeps the focus.
+      onSelectCustom={() => window.setTimeout(() => setSettingsOpen(true))}
+    />
+  );
+
   return (
     <TooltipProvider>
       <div className="app-stage">
@@ -1461,15 +1488,10 @@ export function App() {
                       : { boardSide, onSelectBoardSide: setBoardSide }
                   }
                   tabs={portrait ? { tab, onSelectTab: changeTab } : null}
-                  presets={presets}
-                  preset={boardPresetOf(players, presets)}
                   overlay={overlay}
                   mate={
                     tab === "mate"
                       ? {
-                          mode: mateForm.mode,
-                          onSelectMode: (mode) =>
-                            setMateForm((f) => ({ ...f, mode })),
                           showLine: showMateLine,
                           onToggleShowLine: () => setShowMateLine((v) => !v),
                           onOpenSettings: () => setMateSettingsOpen(true),
@@ -1488,21 +1510,6 @@ export function App() {
                   database={
                     tab === "database"
                       ? {
-                          file:
-                            database.info === null
-                              ? null
-                              : {
-                                  name: database.name,
-                                  games: database.info.games,
-                                  date: database.info.date,
-                                },
-                          opening: database.opening,
-                          onOpen: database.open,
-                          onClose: () => {
-                            closeDatabasePreview();
-                            setCandidateFocus(null);
-                            database.close();
-                          },
                           mostPlayed:
                             databaseMostPlayed &&
                             pointToNotation(databaseMostPlayed),
@@ -1538,24 +1545,6 @@ export function App() {
                   onToggleNumbers={() => setShowNumbers((v) => !v)}
                   onToggleForbiddens={() => setShowForbiddens((v) => !v)}
                   onSelectBoardColor={setBoardColor}
-                  onSelectPreset={(p) =>
-                    // A colour set to Manual stays so.
-                    setPlayers((prev) => [
-                      {
-                        ...playerFromPreset(p, prev[0].externalCommand),
-                        manual: prev[0].manual,
-                      },
-                      {
-                        ...playerFromPreset(p, prev[1].externalCommand),
-                        manual: prev[1].manual,
-                      },
-                    ])
-                  }
-                  // After the menu has closed and given focus back to its
-                  // button, so that the dialog keeps the focus.
-                  onSelectCustom={() =>
-                    window.setTimeout(() => setSettingsOpen(true))
-                  }
                   onStartAuto={() => setEnginePlays([true, true])}
                   onStopAuto={stopAutoPlay}
                   onPlayNow={() => {
@@ -1601,6 +1590,7 @@ export function App() {
                     onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}
+                    leading={presetMenu}
                   />
                 </TabsContent>
 
@@ -1610,6 +1600,7 @@ export function App() {
                   // with the table instead of squeezing it.
                   className="flex min-h-0 flex-col gap-4 overflow-hidden portrait:overflow-y-auto"
                 >
+                  <div className="flex shrink-0">{presetMenu}</div>
                   <div className="shrink-0">
                     <PositionSummary current={currentAnalysis} />
                   </div>
@@ -1623,7 +1614,18 @@ export function App() {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="mate" className="min-h-0 overflow-y-auto">
+                <TabsContent
+                  value="mate"
+                  className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+                >
+                  <div className="flex shrink-0">
+                    <SolveModeMenu
+                      mode={mateForm.mode}
+                      onSelectMode={(mode) =>
+                        setMateForm((f) => ({ ...f, mode }))
+                      }
+                    />
+                  </div>
                   <MatePanel
                     form={mateForm}
                     turn={game.turn}
@@ -1641,7 +1643,30 @@ export function App() {
                 </TabsContent>
 
 
-                <TabsContent value="database" className="min-h-0 overflow-y-auto">
+                <TabsContent
+                  value="database"
+                  className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+                >
+                  {/* With no file open, the tab's own Open button is all
+                    there is to do. */}
+                  {database.info !== null && (
+                    <div className="flex min-w-0 shrink-0">
+                      <DatabaseMenu
+                        file={{
+                          name: database.name,
+                          games: database.info.games,
+                          date: database.info.date,
+                        }}
+                        opening={database.opening}
+                        onOpen={database.open}
+                        onClose={() => {
+                          closeDatabasePreview();
+                          setCandidateFocus(null);
+                          database.close();
+                        }}
+                      />
+                    </div>
+                  )}
                   <DatabasePanel
                     info={database.info}
                     name={database.name}

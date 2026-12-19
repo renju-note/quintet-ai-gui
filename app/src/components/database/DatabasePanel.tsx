@@ -94,8 +94,8 @@ export function resultText(r: GameResultDto): string {
 /** The Database tab: the games of a RIF file the user opens that meet the
  * players and events of its search box and the conditions under it, and
  * the moves played next
- * in the board's position. The file is opened and closed in the toolbar's
- * menu in the time control's place. */
+ * in the board's position. With a file open, the menu above the tab
+ * (`DatabaseMenu`) opens another or closes it. */
 export function DatabasePanel(props: DatabasePanelProps) {
   const { info } = props;
   if (info === null) {

@@ -98,8 +98,8 @@ export interface MatePanelProps {
 }
 
 /** The Mate tab, in two columns: the latest answer's card, and the mate's
- * moves. The mode, the solver's settings, Solve and Stop are below the
- * board. */
+ * moves. The mode is in the menu above it; the solver's settings, Solve and
+ * Stop are below the board. */
 export function MatePanel({
   form,
   turn,

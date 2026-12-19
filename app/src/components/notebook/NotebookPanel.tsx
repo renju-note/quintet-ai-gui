@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { FolderOpen, Save } from "lucide-react";
 import { ResetGameButton } from "@/components/notebook/ResetGameButton";
 import { Stone } from "@/components/database/Stone";
@@ -45,10 +45,12 @@ export interface NotebookPanelProps {
   onOpenFile: () => void;
   /** Saves the game to a file. */
   onSaveFile: () => void;
+  /** Before the file's row's own controls: the engine's time control. */
+  leading?: ReactNode;
 }
 
-/** The Notebook tab: the game's file in one row, then the start position and
- * one line per move. */
+/** The Notebook tab: the engine's time control and the game's file in one
+ * row, then the start position and one line per move. */
 export function NotebookPanel({
   allMoves,
   ply,
@@ -59,12 +61,14 @@ export function NotebookPanel({
   onReset,
   onOpenFile,
   onSaveFile,
+  leading,
 }: NotebookPanelProps) {
   /** The ply whose line is open: one at a time. */
   const [openPly, setOpenPly] = useState<number | null>(null);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-1.5">
+        {leading}
         <ResetGameButton
           ofFile={file !== null}
           // A file's game unchanged has nothing to go back to.
