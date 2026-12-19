@@ -6,9 +6,10 @@
 # creates it; for a tag pushed by hand it is created here), which is then
 # published, and the web build is deployed to the live channel of the
 # Firebase Hosting site `v2-renju-note` in the project `renju-note`
-# (v2.renju-note.com; firebase.json's target `app`, .firebaserc; the service
-# account key is the FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE secret). A manual run
-# without `tag` builds both without publishing.
+# (v2.renju-note.com; firebase.json's target `app`, .firebaserc), signed in
+# with Workload Identity Federation (repository variables
+# GCP_WIF_PROVIDER_RENJU_NOTE and GCP_SA_RENJU_NOTE; the README's "Hosting").
+# A manual run without `tag` builds both without publishing.
 #
 # The platforms do not wait on one another: a failed desktop build cancels
 # neither the other builds nor the web deployment, and the release is
@@ -126,6 +127,9 @@ jobs:
   web:
     needs: prepare
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # to sign in with Workload Identity Federation
     steps:
       - uses: actions/checkout@v7
         with:
@@ -140,11 +144,16 @@ jobs:
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
+      # After checkout, which would delete the credentials file it writes.
+      - if: needs.prepare.outputs.release-id != ''
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER_RENJU_NOTE }}
+          service_account: ${{ vars.GCP_SA_RENJU_NOTE }}
       - name: Deploy to v2.renju-note.com
         if: needs.prepare.outputs.release-id != ''
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE }}
           projectId: renju-note
           target: app
           channelId: live
