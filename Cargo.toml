@@ -2,8 +2,8 @@
 # files are everything outside the crates (the frontend, scripts,
 # engine.lock.json, ...), and release-plz.toml adds the crates' commits.
 [package]
-name = "quintet-ai-gui"
-description = "The release unit of the quintet-ai GUI (see release-plz.toml)"
+name = "renju-note"
+description = "The release unit of Renju Note (see release-plz.toml)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -34,7 +34,7 @@ default-members = [
 version = "0.1.14"
 edition = "2024"
 license = "MIT"
-repository = "https://github.com/renju-note/quintet-ai-gui"
+repository = "https://github.com/renju-note/renju-note-v2"
 
 [workspace.dependencies]
 # The Renju mate solver: the rules (forbidden moves, fives) and the Mate tab.

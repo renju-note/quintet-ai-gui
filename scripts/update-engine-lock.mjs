@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const REPO = process.env.GITHUB_REPOSITORY || "renju-note/quintet-ai-gui";
+const REPO = process.env.GITHUB_REPOSITORY || "renju-note/renju-note-v2";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const lockFile = path.join(root, "engine.lock.json");
 

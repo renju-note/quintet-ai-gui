@@ -13,7 +13,7 @@ export function registerServiceWorker(): void {
   if (!("serviceWorker" in navigator)) return;
   const updateSW = registerSW({
     onNeedRefresh() {
-      toast("A new version of quintet-ai is available.", {
+      toast("A new version of Renju Note is available.", {
         duration: Number.POSITIVE_INFINITY,
         action: { label: "Reload", onClick: () => void updateSW(true) },
       });

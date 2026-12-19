@@ -1,0 +1,23 @@
+{
+  "projects": {
+    "default": "renju-note-dev",
+    "dev": "renju-note-dev",
+    "prod": "renju-note"
+  },
+  "targets": {
+    "renju-note": {
+      "hosting": {
+        "app": [
+          "v2-renju-note"
+        ]
+      }
+    },
+    "renju-note-dev": {
+      "hosting": {
+        "app": [
+          "v2-renju-note-dev"
+        ]
+      }
+    }
+  }
+}

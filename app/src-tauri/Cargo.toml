@@ -1,6 +1,6 @@
 [package]
 name = "quintet-ai-tauri"
-description = "Tauri v2 desktop host for quintet-ai, driving the engine as a sidecar"
+description = "Tauri v2 desktop host for Renju Note, driving the engine as a sidecar"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

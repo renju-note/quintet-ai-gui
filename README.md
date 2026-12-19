@@ -1,6 +1,6 @@
-# quintet-ai GUI
+# Renju Note
 
-A desktop and browser GUI for quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet). Play against the engine or analyse any position: the root's mate search, the candidate moves and each iteration's value and principal variation are drawn on the board. The Mate tab calls quintet's VCF / VCT solver on the position directly. The Database tab opens a RIF file (RenjuNet's XML games database, `.rif` or `.rif.gz`) that you have and searches its games by player, tournament, year, rule and result, and by the position on the board, in any move order and orientation, with the moves played next; the file is read on your device only, and opened again at the next start until you close it.
+Renju Note is a desktop and browser app for Renju with quintet-ai, a Renju engine built around the mate solver [quintet](https://github.com/renju-note/quintet). Play against the engine or analyse any position: the root's mate search, the candidate moves and each iteration's value and principal variation are drawn on the board. The Mate tab calls quintet's VCF / VCT solver on the position directly. The Database tab opens a RIF file (RenjuNet's XML games database, `.rif` or `.rif.gz`) that you have and searches its games by player, tournament, year, rule and result, and by the position on the board, in any move order and orientation, with the moves played next; the file is read on your device only, and opened again at the next start until you close it.
 
 The GUI's source is here. The engine comes as prebuilt binaries from this repository's Releases (`engine-vX.Y.Z`), pinned by [`engine.lock.json`](engine.lock.json): the builds below download it, so anyone who can read this repository can build the GUI.
 
@@ -14,14 +14,14 @@ The GUI's source is here. The engine comes as prebuilt binaries from this reposi
 
 ## Installing
 
-Download the app for your platform from the [Releases](https://github.com/renju-note/quintet-ai-gui/releases) (`vX.Y.Z`), or use the web build on GitHub Pages.
+Use the web build at [v2.renju-note.com](https://v2.renju-note.com/), or download the app for your platform from the [Releases](https://github.com/renju-note/renju-note-v2/releases) (`vX.Y.Z`). [v2.renju-note-dev.com](https://v2.renju-note-dev.com/) serves the web build of `main`, ahead of the next release. Renju Note v1 stays at [renju-note.com](https://renju-note.com/); its links (`#g:...`) also open their game's moves here when the host is changed to v2.
 
 The web build is a PWA: it can be installed and then starts offline. On iPhone and iPad, open it in Safari and choose Share → Add to Home Screen; when a new version has been downloaded, the app offers to reload into it.
 
-On macOS the app is ad-hoc signed but not notarized, so Gatekeeper stops it the first time: open System Settings → Privacy & Security and choose "Open Anyway" for quintet-ai. If macOS says the app is damaged (a build without a signature), remove the quarantine flag instead:
+On macOS the app is ad-hoc signed but not notarized, so Gatekeeper stops it the first time: open System Settings → Privacy & Security and choose "Open Anyway" for Renju Note. If macOS says the app is damaged (a build without a signature), remove the quarantine flag instead:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/quintet-ai.app
+xattr -dr com.apple.quarantine "/Applications/Renju Note.app"
 ```
 
 ## Building
@@ -69,7 +69,11 @@ cargo test
 
 ## Releasing
 
-Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → Run workflow). It opens, or updates, a release PR that bumps the version in `Cargo.toml`, adds the commits since the last `vX.Y.Z` tag to [`CHANGELOG.md`](CHANGELOG.md) and points `engine.lock.json` at the latest engine release. Merging it tags `vX.Y.Z`; the `release` workflow then builds the desktop app with that engine, uploads it to the tag's release, publishes the release and deploys the web build to GitHub Pages. See [`release-plz.toml`](release-plz.toml).
+Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → Run workflow). It opens, or updates, a release PR that bumps the version in `Cargo.toml`, adds the commits since the last `vX.Y.Z` tag to [`CHANGELOG.md`](CHANGELOG.md) and points `engine.lock.json` at the latest engine release. Merging it tags `vX.Y.Z`; the `release` workflow then builds the desktop app with that engine, uploads it to the tag's release, publishes the release and deploys the web build to v2.renju-note.com. See [`release-plz.toml`](release-plz.toml).
+
+## Hosting
+
+The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`. Each workflow reads its project's service account key from a repository secret, `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE` and `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV`.
 
 ## License
 
