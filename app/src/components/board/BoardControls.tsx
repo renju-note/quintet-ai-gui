@@ -11,7 +11,6 @@ import {
   Database,
   EllipsisVertical,
   Eye,
-  FileIcon,
   FolderOpen,
   Gauge,
   Hash,
@@ -151,6 +150,12 @@ export interface LayoutControls {
   onSelectBoardSide: (side: BoardSide) => void;
 }
 
+/** Options and Actions: square with the icon alone, the label beside it
+ * where the toolbar is wide enough. */
+const LABELLED_ICON_BUTTON =
+  "w-9 has-[>svg]:px-0 @md:w-auto @md:has-[>svg]:px-3";
+const BUTTON_LABEL = "hidden @md:inline";
+
 export interface BoardControlsProps {
   canUndo: boolean;
   canRedo: boolean;
@@ -270,7 +275,7 @@ export function BoardControls({
           : "Both colours are Manual in Settings";
 
   return (
-    <div className="flex w-full flex-col gap-2">
+    <div className="@container flex w-full flex-col gap-2">
       {/* Row 1: midpoint between Undo and Redo always aligns with the board center */}
       {preview !== null && database !== null ? (
         <div className="flex h-9 min-w-0 items-center gap-2 rounded-md border bg-muted/40 pr-1 pl-3 text-sm">
@@ -306,24 +311,82 @@ export function BoardControls({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label="File">
-                      <FileIcon />
+                    <Button
+                      variant="outline"
+                      className={LABELLED_ICON_BUTTON}
+                      aria-label="Display options"
+                    >
+                      <Eye />
+                      <span className={BUTTON_LABEL}>Options</span>
                     </Button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
-                <TooltipContent>File</TooltipContent>
+                <TooltipContent>Display options</TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="start" side="top">
+                {layout && (
+                  <>
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>Layout</DropdownMenuLabel>
+                      <DropdownMenuRadioGroup
+                        value={layout.boardSide}
+                        onValueChange={(value) =>
+                          layout.onSelectBoardSide(value as BoardSide)
+                        }
+                      >
+                        <DropdownMenuRadioItem value="left">
+                          <PanelLeft />
+                          Board on the left
+                        </DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="right">
+                          <PanelRight />
+                          Board on the right
+                        </DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuGroup>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>File</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={onPasteMoves}>
-                    <ClipboardPaste />
-                    Paste moves
-                  </DropdownMenuItem>
+                  <DropdownMenuLabel>Display options</DropdownMenuLabel>
+                  <DropdownMenuCheckboxItem
+                    checked={showNumbers}
+                    onCheckedChange={onToggleNumbers}
+                  >
+                    <Hash />
+                    Move numbers
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuCheckboxItem
+                    checked={showForbiddens}
+                    onCheckedChange={onToggleForbiddens}
+                  >
+                    <X />
+                    Forbidden points
+                  </DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Board color</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup
+                    value={boardColor}
+                    onValueChange={(value) => onSelectBoardColor(value as BoardColor)}
+                  >
+                    {BOARD_COLORS.map((item) => (
+                      <DropdownMenuRadioItem key={item.id} value={item.id}>
+                        <span
+                          aria-hidden="true"
+                          className="size-4 shrink-0 rounded-full border border-foreground/20"
+                          style={{
+                            background: `linear-gradient(135deg, ${item.surface[0]}, ${item.surface[2]})`,
+                          }}
+                        />
+                        {item.label}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-
           </div>
 
           <IconButton
@@ -369,86 +432,11 @@ export function BoardControls({
                   <DropdownMenuTrigger asChild>
                     <Button
                       variant="outline"
-                      size="icon"
-                      aria-label="Display options"
+                      className={LABELLED_ICON_BUTTON}
+                      aria-label="Actions"
                     >
-                      <Eye />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </TooltipTrigger>
-                <TooltipContent>Display options</TooltipContent>
-              </Tooltip>
-              <DropdownMenuContent align="end" side="top">
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Display options</DropdownMenuLabel>
-                  <DropdownMenuCheckboxItem
-                    checked={showNumbers}
-                    onCheckedChange={onToggleNumbers}
-                  >
-                    <Hash />
-                    Move numbers
-                  </DropdownMenuCheckboxItem>
-                  <DropdownMenuCheckboxItem
-                    checked={showForbiddens}
-                    onCheckedChange={onToggleForbiddens}
-                  >
-                    <X />
-                    Forbidden points
-                  </DropdownMenuCheckboxItem>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Board color</DropdownMenuLabel>
-                  <DropdownMenuRadioGroup
-                    value={boardColor}
-                    onValueChange={(value) => onSelectBoardColor(value as BoardColor)}
-                  >
-                    {BOARD_COLORS.map((item) => (
-                      <DropdownMenuRadioItem key={item.id} value={item.id}>
-                        <span
-                          aria-hidden="true"
-                          className="size-4 shrink-0 rounded-full border border-foreground/20"
-                          style={{
-                            background: `linear-gradient(135deg, ${item.surface[0]}, ${item.surface[2]})`,
-                          }}
-                        />
-                        {item.label}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuGroup>
-                {layout && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuGroup>
-                      <DropdownMenuLabel>Layout</DropdownMenuLabel>
-                      <DropdownMenuRadioGroup
-                        value={layout.boardSide}
-                        onValueChange={(value) =>
-                          layout.onSelectBoardSide(value as BoardSide)
-                        }
-                      >
-                        <DropdownMenuRadioItem value="left">
-                          <PanelLeft />
-                          Board on the left
-                        </DropdownMenuRadioItem>
-                        <DropdownMenuRadioItem value="right">
-                          <PanelRight />
-                          Board on the right
-                        </DropdownMenuRadioItem>
-                      </DropdownMenuRadioGroup>
-                    </DropdownMenuGroup>
-                  </>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-
-            <DropdownMenu>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label="Actions">
                       <EllipsisVertical />
+                      <span className={BUTTON_LABEL}>Actions</span>
                     </Button>
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
@@ -456,14 +444,22 @@ export function BoardControls({
               </Tooltip>
               <DropdownMenuContent align="end" side="top">
                 <DropdownMenuGroup>
-                  <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                  <DropdownMenuLabel>Moves</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={onCopyMoves}>
                     <Copy />
                     Copy moves
                   </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={onPasteMoves}>
+                    <ClipboardPaste />
+                    Paste moves
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Screenshot</DropdownMenuLabel>
                   <DropdownMenuItem onSelect={onScreenshot}>
                     <Camera />
-                    Screenshot
+                    Save screenshot
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
               </DropdownMenuContent>
