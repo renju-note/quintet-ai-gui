@@ -23,7 +23,6 @@ import {
   RotateCcw,
   Route,
   Save,
-  Search,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -127,8 +126,10 @@ export interface DatabaseControls {
   opening: boolean;
   onOpen: () => void;
   onClose: () => void;
-  /** Focuses the search box of the Database tab. */
-  onOpenSearch: () => void;
+  /** The next move played most in the board's position, if any. */
+  mostPlayed: string | null;
+  /** Plays that move. */
+  onPlayMostPlayed: () => void;
   /** The moves played next are on the board. */
   showMarks: boolean;
   onToggleMarks: () => void;
@@ -169,8 +170,8 @@ export interface BoardControlsProps {
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
   /** In the Database tab: the database's menu takes the preset menu's
-   * place, Search Start's, and the next moves' toggle the overlay
-   * menu's. */
+   * place, Play (the next move played most) Start's, and the next moves'
+   * toggle the overlay menu's. */
   database: DatabaseControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
@@ -702,19 +703,20 @@ export function BoardControls({
               {/* A span keeps the tooltip while the button is disabled. */}
               <span>
                 <Button
-                  className="w-28 max-sm:w-24"
-                  disabled={database.file === null}
-                  onClick={database.onOpenSearch}
+                  variant="outline"
+                  className={cn("w-28 max-sm:w-24", PLAY_CLASS)}
+                  disabled={database.mostPlayed === null}
+                  onClick={database.onPlayMostPlayed}
                 >
-                  <Search />
-                  Search
+                  <Play className="fill-current" />
+                  Play
                 </Button>
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              {database.file === null
-                ? "Open a database to search it"
-                : "Search by player and event"}
+              {database.mostPlayed === null
+                ? "No next move in the database for this position"
+                : `Play the next move played most: ${database.mostPlayed}`}
             </TooltipContent>
           </Tooltip>
         ) : (

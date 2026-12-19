@@ -111,12 +111,10 @@ export function DatabaseTagsInput({
   tags,
   onChangeTags,
   onSuggest,
-  inputRef: givenInputRef,
 }: {
   tags: DatabaseTag[];
   onChangeTags: (tags: DatabaseTag[]) => void;
   onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<DatabaseSuggestionDto[]>([]);
@@ -126,8 +124,7 @@ export function DatabaseTagsInput({
   const [dismissed, setDismissed] = useState(false);
   /** The suggestion whose colour menu is open, by its key. */
   const [menuFor, setMenuFor] = useState<string | null>(null);
-  const ownInputRef = useRef<HTMLInputElement>(null);
-  const inputRef = givenInputRef ?? ownInputRef;
+  const inputRef = useRef<HTMLInputElement>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   /** Each request's number: an answer to an older one is dropped. */
   const seq = useRef(0);

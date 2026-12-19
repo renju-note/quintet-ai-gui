@@ -40,6 +40,7 @@ import {
   engineDisplayName,
   mateFinishSegments,
   movesKey,
+  pointToNotation,
   type AnalysisState,
   type BoardOverlay,
   type EngineParamDto,
@@ -212,8 +213,6 @@ export function App() {
   /** The browser's file picker, for File > Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
-  /** The Database tab's search box, focused by the toolbar's Search. */
-  const databaseSearchRef = useRef<HTMLInputElement>(null);
   /** A game found, shown over the board until it is opened or let go. */
   const [databasePreview, setDatabasePreview] =
     useState<DatabaseGameDto | null>(null);
@@ -1019,6 +1018,14 @@ export function App() {
       game.turn,
     ],
   );
+  /** On the Database tab, the next move played most in the board's
+   * position: what the toolbar's Play plays. */
+  const databaseMostPlayed =
+    database.filters.usePosition &&
+    database.result !== null &&
+    database.resultKey === currentKey
+      ? (database.result.nextMoves[0]?.point ?? null)
+      : null;
   /** In Mate mode, the moves the board has gone past the base, and whether
    * the solver is answering a defender's move off the line. */
   const mateStep =
@@ -1417,7 +1424,14 @@ export function App() {
                             setCandidateFocus(null);
                             database.close();
                           },
-                          onOpenSearch: () => databaseSearchRef.current?.focus(),
+                          mostPlayed:
+                            databaseMostPlayed &&
+                            pointToNotation(databaseMostPlayed),
+                          onPlayMostPlayed: () => {
+                            if (databaseMostPlayed === null) return;
+                            setCandidateFocus(null);
+                            void applyPlayMove(databaseMostPlayed);
+                          },
                           preview: databasePreview && {
                             label: databasePreview.label,
                             result: resultText(databasePreview.row.result),
@@ -1568,7 +1582,6 @@ export function App() {
                     filters={database.filters}
                     onChangeFilters={database.setFilters}
                     onSuggest={database.suggest}
-                    searchInputRef={databaseSearchRef}
                     showConditions={databaseConditions}
                     onToggleConditions={setDatabaseConditions}
                     result={

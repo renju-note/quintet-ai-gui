@@ -60,8 +60,6 @@ export interface DatabasePanelProps {
   /** Whether the detailed conditions are shown under the search box. */
   showConditions: boolean;
   onToggleConditions: (show: boolean) => void;
-  /** The search box's input, to focus from the toolbar's Search. */
-  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   /** The search's result for the board's position, or for no position. */
   result: DatabaseSearchDto | null;
   searching: boolean;
@@ -250,7 +248,6 @@ function SearchBar(props: DatabasePanelProps) {
           tags={f.tags}
           onChangeTags={(tags) => props.onChangeFilters({ ...f, tags })}
           onSuggest={props.onSuggest}
-          inputRef={props.searchInputRef}
         />
       </div>
       <TooltipToggle
