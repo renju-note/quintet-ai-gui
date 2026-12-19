@@ -207,22 +207,16 @@ type ParamRow = {
     }
 );
 
-/** The solver's parameters, laid out like the Settings' Parameters; shown in
- * a dialog from the toolbar. */
-export function MateParams({
-  form,
-  turn,
-  onChangeForm,
-}: {
-  form: MateForm;
-  turn: PlayerDto;
-  onChangeForm: (form: MateForm) => void;
-}) {
-  const query = mateQueryOf(form, turn);
+/** The solver's parameters as rows, those `form`'s mode does not use
+ * disabled. */
+function paramRows(
+  form: MateForm,
+  onChangeForm: (form: MateForm) => void,
+): ParamRow[] {
   const set = (patch: Partial<MateForm>) => onChangeForm({ ...form, ...patch });
   const vcf = form.mode === "vcf";
   const d = DEFAULT_MATE_FORM;
-  const rows: ParamRow[] = [
+  return [
     {
       kind: "check",
       name: "shortest",
@@ -277,27 +271,32 @@ export function MateParams({
       set: (maxNodes) => set({ maxNodes }),
     },
   ];
-  const modified = (r: ParamRow) => !r.disabled && r.value !== r.defaultValue;
-  const changed = rows.filter(modified).length;
+}
 
+const modified = (r: ParamRow) => !r.disabled && r.value !== r.defaultValue;
+
+/** Some parameter that `form`'s mode uses is off its default. */
+export function mateParamsChanged(form: MateForm): boolean {
+  return paramRows(form, () => {}).some(modified);
+}
+
+/** `form` with the parameters back to their defaults, its mode kept. */
+export function resetMateParams(form: MateForm): MateForm {
+  return { ...DEFAULT_MATE_FORM, mode: form.mode };
+}
+
+/** The solver's parameters, in a frame under the Mate tab's top row, laid
+ * out like the Settings' Parameters. */
+export function MateParams({
+  form,
+  onChangeForm,
+}: {
+  form: MateForm;
+  onChangeForm: (form: MateForm) => void;
+}) {
+  const rows = paramRows(form, onChangeForm);
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-medium">Parameters</h3>
-        <span className="text-xs whitespace-nowrap text-muted-foreground">
-          {changed === 0 ? "all defaults" : `${changed} changed`}
-        </span>
-        <Button
-          size="sm"
-          variant="outline"
-          className="ml-auto"
-          disabled={changed === 0}
-          onClick={() => onChangeForm({ ...DEFAULT_MATE_FORM, mode: form.mode })}
-        >
-          <RotateCcw />
-          Reset
-        </Button>
-      </div>
+    <section className="rounded-md border p-3" aria-label="Mate solver parameters">
       <div className="flex flex-col gap-1">
         {rows.map((r) => (
           <div key={r.name} className="flex items-center gap-2">
@@ -354,9 +353,6 @@ export function MateParams({
           </div>
         ))}
       </div>
-      {typeof query === "string" && (
-        <p className="text-sm text-destructive">{query}</p>
-      )}
     </section>
   );
 }

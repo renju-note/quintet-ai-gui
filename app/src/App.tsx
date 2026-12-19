@@ -4,6 +4,8 @@ import {
   DEFAULT_MATE_FORM,
   MatePanel,
   MateParams,
+  mateParamsChanged,
+  resetMateParams,
   mateQueryOf,
   type MateForm,
 } from "@/components/analysis/MatePanel";
@@ -211,7 +213,8 @@ export function App() {
   /** The Mate tab shows the whole mate line on the board, or only its next
    * move. */
   const [showMateLine, setShowMateLine] = useState(true);
-  const [mateSettingsOpen, setMateSettingsOpen] = useState(false);
+  /** The Mate tab shows the solver's parameters under its top row. */
+  const [showMateParams, setShowMateParams] = useState(false);
   const [evalHistory, setEvalHistory] = useState<Record<string, number>>({});
   const [overlay, setOverlay] = useState<BoardOverlay>("eval");
   const [showNumbers, setShowNumbers] = useState(true);
@@ -1622,9 +1625,17 @@ export function App() {
                       onSelectMode={(mode) =>
                         setMateForm((f) => ({ ...f, mode }))
                       }
-                      onOpenSettings={() => setMateSettingsOpen(true)}
+                      showParams={showMateParams}
+                      onToggleParams={setShowMateParams}
+                      paramsChanged={mateParamsChanged(mateForm)}
+                      onResetParams={() => setMateForm(resetMateParams)}
                     />
                   </div>
+                  {showMateParams && (
+                    <div className="shrink-0">
+                      <MateParams form={mateForm} onChangeForm={setMateForm} />
+                    </div>
+                  )}
                   <MatePanel
                     form={mateForm}
                     turn={game.turn}
@@ -1731,27 +1742,6 @@ export function App() {
                 idx === 0 ? [next, prev[1]] : [prev[0], next],
               )
             }
-          />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={mateSettingsOpen} onOpenChange={setMateSettingsOpen}>
-        <DialogContent
-          aria-describedby={undefined}
-          // Focus the dialog itself, as Settings does: focusing its first
-          // button would pop up the button's tooltip.
-          onOpenAutoFocus={(e) => {
-            e.preventDefault();
-            (e.currentTarget as HTMLElement).focus();
-          }}
-          className="w-auto outline-none sm:max-w-sm"
-        >
-          <DialogHeader className="text-left">
-            <DialogTitle>Mate solver</DialogTitle>
-          </DialogHeader>
-          <MateParams
-            form={mateForm}
-            turn={game.turn}
-            onChangeForm={setMateForm}
           />
         </DialogContent>
       </Dialog>

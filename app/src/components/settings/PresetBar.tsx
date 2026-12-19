@@ -45,6 +45,8 @@ export function PresetBar({
         <TooltipTrigger asChild>
           <Button
             variant="outline"
+            size="icon"
+            aria-label="Custom"
             aria-pressed={preset === null}
             className={cn(
               "ml-auto shrink-0",
@@ -54,7 +56,6 @@ export function PresetBar({
             onClick={onSelectCustom}
           >
             <SlidersHorizontal />
-            Custom
           </Button>
         </TooltipTrigger>
         <TooltipContent>
