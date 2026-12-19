@@ -15,7 +15,7 @@ import {
   PasteMovesDialog,
   PickGameDialog,
 } from "@/components/file/FileDialogs";
-import { SessionPanel } from "@/components/session/SessionPanel";
+import { NotebookPanel } from "@/components/notebook/NotebookPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import {
   Dialog,
@@ -1521,8 +1521,8 @@ export function App() {
                   <TabsTrigger value="mate" className="w-20 flex-none">
                     Mate
                   </TabsTrigger>
-                  <TabsTrigger value="session" className="w-20 flex-none">
-                    Session
+                  <TabsTrigger value="notebook" className="w-20 flex-none">
+                    Notebook
                   </TabsTrigger>
                   <TabsTrigger value="database" className="w-20 flex-none">
                     Database
@@ -1565,8 +1565,8 @@ export function App() {
                   />
                 </TabsContent>
 
-                <TabsContent value="session" className="min-h-0 overflow-y-auto">
-                  <SessionPanel
+                <TabsContent value="notebook" className="min-h-0 overflow-y-auto">
+                  <NotebookPanel
                     allMoves={game.allMoves}
                     ply={game.ply}
                     evalHistory={evalHistory}
