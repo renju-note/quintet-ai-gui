@@ -41,14 +41,15 @@ export class TauriEngineClient implements EngineClient {
       };
   readonly openGameFile = isMobile()
     ? undefined
-    : async (): Promise<string | null> => {
+    : async (): Promise<{ path: string; text: string } | null> => {
         const path = await open({
           title: "Open a game",
           multiple: false,
           directory: false,
           filters: GAME_FILTERS,
         });
-        return typeof path === "string" ? this.openFile(path) : null;
+        if (typeof path !== "string") return null;
+        return { path, text: await this.openFile(path) };
       };
   readonly openDatabaseFile = isMobile()
     ? undefined

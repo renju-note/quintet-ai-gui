@@ -20,9 +20,7 @@ import {
   LoaderCircle,
   type LucideIcon,
   Play,
-  RotateCcw,
   Route,
-  Save,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -31,17 +29,6 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -179,7 +166,6 @@ export interface BoardControlsProps {
   engineSides: [boolean, boolean];
   /** The engine has a move ready that Play can make at once. */
   canPlayNow: boolean;
-  onReset: () => void;
   onFirst: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -199,10 +185,6 @@ export interface BoardControlsProps {
   onCopyMoves: () => void;
   /** Saves the board as shown as a PNG. */
   onScreenshot: () => void;
-  /** Opens a game file. */
-  onOpenFile: () => void;
-  /** Saves the game to a file. */
-  onSaveFile: () => void;
   /** Asks for moves as text. */
   onPasteMoves: () => void;
 }
@@ -240,7 +222,6 @@ export function BoardControls({
   autoPlaying,
   engineSides,
   canPlayNow,
-  onReset,
   onFirst,
   onUndo,
   onRedo,
@@ -256,8 +237,6 @@ export function BoardControls({
   onSelectOverlay,
   onCopyMoves,
   onScreenshot,
-  onOpenFile,
-  onSaveFile,
   onPasteMoves,
 }: BoardControlsProps) {
   /** A game found is shown on the board: the toolbar is its line and Open. */
@@ -322,14 +301,6 @@ export function BoardControls({
               <DropdownMenuContent align="start" side="top">
                 <DropdownMenuGroup>
                   <DropdownMenuLabel>File</DropdownMenuLabel>
-                  <DropdownMenuItem onSelect={onOpenFile}>
-                    <FolderOpen />
-                    Open
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={onSaveFile}>
-                    <Save />
-                    Save
-                  </DropdownMenuItem>
                   <DropdownMenuItem onSelect={onPasteMoves}>
                     <ClipboardPaste />
                     Paste moves
@@ -338,30 +309,6 @@ export function BoardControls({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <AlertDialog>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" size="icon" aria-label="Reset">
-                      <RotateCcw />
-                    </Button>
-                  </AlertDialogTrigger>
-                </TooltipTrigger>
-                <TooltipContent>Reset the board for a new game</TooltipContent>
-              </Tooltip>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Reset the board?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    The moves on the board are discarded.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={onReset}>Reset</AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
           </div>
 
           <IconButton
