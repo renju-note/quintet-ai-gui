@@ -10,6 +10,7 @@ mod worker;
 
 use quintet_ai_app_core::database::{
     Database, DatabaseGameDto, DatabaseInfoDto, DatabaseQueryDto, DatabaseSearchDto,
+    DatabaseSuggestionDto,
 };
 use quintet_ai_app_core::game::Game;
 use quintet_ai_app_core::mate::MateQueryDto;
@@ -81,6 +82,7 @@ pub fn run() {
             database_open,
             database_load,
             database_search,
+            database_suggest,
             database_game,
             database_close,
         ])
@@ -296,6 +298,15 @@ async fn database_search(
     tauri::async_runtime::spawn_blocking(move || db.search(&query))
         .await
         .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn database_suggest(
+    state: State<'_, AppState>,
+    text: String,
+    limit: usize,
+) -> Result<Vec<DatabaseSuggestionDto>, String> {
+    Ok(current_database(&state)?.suggest(&text, limit))
 }
 
 #[tauri::command]

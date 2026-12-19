@@ -1,11 +1,4 @@
-import {
-  CalendarDays,
-  FolderOpen,
-  Grid3x3,
-  LoaderCircle,
-  Trophy,
-  Users,
-} from "lucide-react";
+import { CalendarDays, FolderOpen, Grid3x3, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -22,12 +15,15 @@ import {
   type DatabaseGameRowDto,
   type DatabaseInfoDto,
   type DatabaseSearchDto,
+  type DatabaseSuggestionDto,
   type GameResultDto,
   type PlayerDto,
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
 import { conditions, type Condition } from "./DatabaseSearchDialog";
+import { DatabaseTagsInput } from "./DatabaseTagsInput";
+import { Stone } from "./Stone";
 import type { DatabaseFilters } from "./useDatabase";
 
 /** The Database tab's tabs: the games found, or the moves played next. */
@@ -38,6 +34,9 @@ export interface DatabasePanelProps {
   name: string;
   opening: boolean;
   filters: DatabaseFilters;
+  onChangeFilters: (f: DatabaseFilters) => void;
+  /** Up to `limit` players and tournaments whose names hold `text`. */
+  onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
   /** The search's result for the board's position, or for no position. */
   result: DatabaseSearchDto | null;
   searching: boolean;
@@ -70,7 +69,8 @@ export function resultText(r: GameResultDto): string {
 }
 
 /** The Database tab: the games of a RIF file the user opens that meet the
- * search conditions (set in the toolbar's Search) and the moves played next
+ * players and events of its search box and the other conditions (set in
+ * the toolbar's Search), and the moves played next
  * in the board's position. The file is opened and closed in the toolbar's
  * menu in the time control's place. */
 export function DatabasePanel(props: DatabasePanelProps) {
@@ -98,31 +98,14 @@ export function DatabasePanel(props: DatabasePanelProps) {
   }
   return (
     <div className="flex flex-col gap-3">
+      <DatabaseTagsInput
+        tags={props.filters.tags}
+        onChangeTags={(tags) => props.onChangeFilters({ ...props.filters, tags })}
+        onSuggest={props.onSuggest}
+      />
       <Conditions {...props} info={info} />
       <Results {...props} />
     </div>
-  );
-}
-
-/** A stone's colour as a small circle; a draw's as half of each. */
-export function Stone({
-  color,
-  className,
-}: {
-  color: "black" | "white" | "draw";
-  className?: string;
-}) {
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "inline-block size-3 shrink-0 rounded-full border border-foreground/70",
-        color === "black" && "bg-foreground/80",
-        color === "draw" &&
-          "bg-[linear-gradient(90deg,color-mix(in_oklab,var(--foreground)_80%,transparent)_50%,transparent_50%)]",
-        className,
-      )}
-    />
   );
 }
 
@@ -131,14 +114,6 @@ function ConditionIcon({ kind }: { kind: Condition["kind"] }) {
   switch (kind) {
     case "position":
       return <Grid3x3 className={icon} />;
-    case "players":
-      return <Users className={icon} />;
-    case "black":
-      return <Stone color="black" />;
-    case "white":
-      return <Stone color="white" />;
-    case "event":
-      return <Trophy className={icon} />;
     case "years":
       return <CalendarDays className={icon} />;
     default:
@@ -146,10 +121,11 @@ function ConditionIcon({ kind }: { kind: Condition["kind"] }) {
   }
 }
 
-/** The search conditions in one line, each by its icon; they are set in the
- * toolbar's Search. */
+/** The search conditions besides the search box's tags in one line, each
+ * by its icon; they are set in the toolbar's Search. */
 function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
   const list = conditions(props.filters, props.info);
+  if (list.length === 0 && props.filters.tags.length > 0) return null;
   return (
     <div className="flex min-w-0 items-center gap-x-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
       {list.length === 0 ? (

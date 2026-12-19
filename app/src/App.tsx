@@ -1573,6 +1573,8 @@ export function App() {
                     name={database.name}
                     opening={database.opening}
                     filters={database.filters}
+                    onChangeFilters={database.setFilters}
+                    onSuggest={database.suggest}
                     result={
                       database.resultKey ===
                       (database.filters.usePosition ? currentKey : null)

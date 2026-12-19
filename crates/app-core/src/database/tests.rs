@@ -139,6 +139,103 @@ fn filters_by_players() {
 }
 
 #[test]
+fn filters_by_player_and_tournament_ids() {
+    let d = db();
+    let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());
+    let all = |player_ids: Vec<u32>| DatabaseQueryDto {
+        player_ids,
+        ..Default::default()
+    };
+    assert_eq!(q(all(vec![1])), vec![3, 2, 5, 4, 1]);
+    assert_eq!(q(all(vec![1, 2])), vec![2, 1]);
+    assert_eq!(q(all(vec![2, 3])), Vec::<u32>::new());
+    assert_eq!(
+        q(DatabaseQueryDto {
+            black_ids: vec![2],
+            white_ids: vec![1],
+            ..Default::default()
+        }),
+        vec![2]
+    );
+    assert_eq!(
+        q(DatabaseQueryDto {
+            white_ids: vec![1],
+            tournament_ids: vec![20],
+            ..Default::default()
+        }),
+        vec![3, 2]
+    );
+    // Any of the tournaments.
+    assert_eq!(
+        q(DatabaseQueryDto {
+            tournament_ids: vec![10, 20],
+            black_ids: vec![3],
+            ..Default::default()
+        }),
+        vec![3]
+    );
+}
+
+#[test]
+fn filters_by_keywords() {
+    let d = db();
+    let q = |keywords: &[&str]| {
+        ids(&d
+            .search(&DatabaseQueryDto {
+                keywords: keywords.iter().map(|k| k.to_string()).collect(),
+                ..Default::default()
+            })
+            .unwrap())
+    };
+    // A player's name, or the tournament's.
+    assert_eq!(q(&["SATO"]), vec![3, 5, 4]);
+    assert_eq!(q(&["old cup"]), vec![5, 4, 1]);
+    // Each keyword must be found.
+    assert_eq!(q(&["sato", "new"]), vec![3]);
+    assert_eq!(q(&["  "]), vec![3, 2, 5, 4, 1]);
+}
+
+#[test]
+fn suggests_players_and_tournaments() {
+    let d = db();
+    let names = |text: &str| {
+        d.suggest(text, 10)
+            .into_iter()
+            .map(|s| (s.kind, s.name, s.games))
+            .collect::<Vec<_>>()
+    };
+    use SuggestionKind::{Event, Player};
+    // At a name's start before at a word's, then elsewhere.
+    assert_eq!(
+        names("o"),
+        vec![
+            (Event, "Old Cup & Open".into(), 3),
+            (Player, "Ando O'Meritee".into(), 2),
+            (Player, "Taro Yamada".into(), 5),
+            (Player, "Hanako Sato".into(), 3),
+        ]
+    );
+    // Most played first; either order of the names; the native name.
+    assert_eq!(
+        names("cup"),
+        vec![
+            (Event, "Old Cup & Open".into(), 3),
+            (Event, "New Cup".into(), 2)
+        ]
+    );
+    assert_eq!(names("yamada t"), vec![(Player, "Taro Yamada".into(), 5)]);
+    assert_eq!(names("山田"), vec![(Player, "Taro Yamada".into(), 5)]);
+    // Not by country.
+    assert!(names("jpn").is_empty());
+    assert!(names(" ").is_empty());
+    assert_eq!(d.suggest("a", 2).len(), 2);
+    let s = &d.suggest("new", 1)[0];
+    assert_eq!((s.id, s.detail.as_str()), (20, "2020"));
+    let s = &d.suggest("taro", 1)[0];
+    assert_eq!((s.id, s.detail.as_str()), (1, "JPN"));
+}
+
+#[test]
 fn filters_by_tournament_year_rule_and_result() {
     let d = db();
     let q = |q: DatabaseQueryDto| ids(&d.search(&q).unwrap());

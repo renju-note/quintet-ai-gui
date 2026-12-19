@@ -6,6 +6,7 @@ import type {
   DatabaseInfoDto,
   DatabaseQueryDto,
   DatabaseSearchDto,
+  DatabaseSuggestionDto,
   EngineParamDto,
   EngineReportDto,
   GameSnapshotDto,
@@ -139,6 +140,10 @@ export class TauriEngineClient implements EngineClient {
 
   searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto> {
     return invoke<DatabaseSearchDto>("database_search", { query });
+  }
+
+  suggestDatabase(text: string, limit: number): Promise<DatabaseSuggestionDto[]> {
+    return invoke<DatabaseSuggestionDto[]>("database_suggest", { text, limit });
   }
 
   databaseGame(

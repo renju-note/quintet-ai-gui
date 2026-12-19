@@ -12,6 +12,7 @@ declare module "*/wasm-pkg/quintet_ai_wasm" {
   ): string;
   export function database_load(bytes: Uint8Array): string;
   export function database_search(query_json: string): string;
+  export function database_suggest(text: string, limit: number): string;
   export function database_game(
     index: number,
     position_json?: string | null,

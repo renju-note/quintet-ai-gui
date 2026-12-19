@@ -3,6 +3,7 @@ import type {
   DatabaseInfoDto,
   DatabaseQueryDto,
   DatabaseSearchDto,
+  DatabaseSuggestionDto,
   EngineKind,
   EngineParamDto,
   ParamOverrides,
@@ -71,6 +72,8 @@ export interface EngineClient {
    * database, in place of any other. */
   loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto>;
   searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto>;
+  /** Up to `limit` players and tournaments whose names hold `text`. */
+  suggestDatabase(text: string, limit: number): Promise<DatabaseSuggestionDto[]>;
   /** The database's game at `index`, in its own orientation; shown at
    * the ply of `position` when given and reached. */
   databaseGame(

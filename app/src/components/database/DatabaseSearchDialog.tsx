@@ -20,8 +20,9 @@ const SELECT_CLASS =
 
 const INPUT_CLASS = "h-8 md:text-sm";
 
-/** The toolbar's Search: the Database tab's search conditions, the tab's
- * results following them as they are typed. */
+/** The toolbar's Search: the Database tab's search conditions besides the
+ * players and events of its search box, the tab's results following them
+ * as they are typed. */
 export function DatabaseSearchDialog({
   open,
   onOpenChange,
@@ -51,7 +52,9 @@ export function DatabaseSearchDialog({
         <DialogFooter>
           <Button
             variant="outline"
-            onClick={() => onChangeFilters(DEFAULT_DATABASE_FILTERS)}
+            onClick={() =>
+              onChangeFilters({ ...DEFAULT_DATABASE_FILTERS, tags: filters.tags })
+            }
           >
             Reset
           </Button>
@@ -67,14 +70,15 @@ export function DatabaseSearchDialog({
 /** One condition set apart from the defaults, in short: what it is about
  * (a stone's colour or an icon) and its value. */
 export interface Condition {
-  kind: "position" | "players" | "black" | "white" | "event" | "years" | "other";
+  kind: "position" | "years" | "other";
   /** Empty for the board's position, which shows as its icon alone. */
   text: string;
   /** What it is, in words. */
   label: string;
 }
 
-/** The conditions set apart from the defaults: none for every game. */
+/** The conditions set apart from the defaults, besides the search box's
+ * tags: none for every game. */
 export function conditions(
   f: DatabaseFilters,
   info: DatabaseInfoDto | null,
@@ -83,23 +87,6 @@ export function conditions(
   if (f.usePosition) {
     out.push({ kind: "position", text: "", label: "Board position" });
   }
-  const black = f.black.trim();
-  const white = f.white.trim();
-  if (f.ignoreColors) {
-    const names = [black, white].filter((n) => n !== "");
-    if (names.length > 0) {
-      out.push({
-        kind: "players",
-        text: names.join(", "),
-        label: "Players in either colour",
-      });
-    }
-  } else {
-    if (black) out.push({ kind: "black", text: black, label: "Black" });
-    if (white) out.push({ kind: "white", text: white, label: "White" });
-  }
-  const event = f.tournament.trim();
-  if (event) out.push({ kind: "event", text: event, label: "Event" });
   const from = f.yearFrom.trim();
   const to = f.yearTo.trim();
   if (from || to) {
@@ -135,10 +122,7 @@ export function filtersAreDefault(f: DatabaseFilters): boolean {
   const d = DEFAULT_DATABASE_FILTERS;
   return (
     f.usePosition === d.usePosition &&
-    f.ignoreColors === d.ignoreColors &&
-    f.black.trim() === d.black &&
-    f.white.trim() === d.white &&
-    f.tournament.trim() === d.tournament &&
+    f.tags.length === 0 &&
     f.yearFrom.trim() === d.yearFrom &&
     f.yearTo.trim() === d.yearTo &&
     f.rule === d.rule &&
@@ -165,37 +149,6 @@ function Filters(props: {
         />
         Board position
       </label>
-      <label className="col-span-2 flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={f.ignoreColors}
-          onChange={(e) => set({ ignoreColors: e.target.checked })}
-        />
-        Players in either colour
-      </label>
-
-      <span className="text-muted-foreground">Black</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.black}
-        placeholder="name"
-        onChange={(e) => set({ black: e.target.value })}
-      />
-      <span className="text-muted-foreground">White</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.white}
-        placeholder="name"
-        onChange={(e) => set({ white: e.target.value })}
-      />
-
-      <span className="text-muted-foreground">Event</span>
-      <Input
-        className={INPUT_CLASS}
-        value={f.tournament}
-        placeholder="tournament"
-        onChange={(e) => set({ tournament: e.target.value })}
-      />
       <span className="text-muted-foreground">Years</span>
       <div className="flex items-center gap-1">
         <Input
