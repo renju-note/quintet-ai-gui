@@ -29,7 +29,6 @@ import {
   Timer,
   X,
 } from "lucide-react";
-import { ResetGameButton } from "@/components/board/ResetGameButton";
 import { Button } from "@/components/ui/button";
 import { Toggle } from "@/components/ui/toggle";
 import {
@@ -167,7 +166,6 @@ export interface BoardControlsProps {
   engineSides: [boolean, boolean];
   /** The engine has a move ready that Play can make at once. */
   canPlayNow: boolean;
-  onReset: () => void;
   onFirst: () => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -224,7 +222,6 @@ export function BoardControls({
   autoPlaying,
   engineSides,
   canPlayNow,
-  onReset,
   onFirst,
   onUndo,
   onRedo,
@@ -312,7 +309,6 @@ export function BoardControls({
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <ResetGameButton onReset={onReset} />
           </div>
 
           <IconButton

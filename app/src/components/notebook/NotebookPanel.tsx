@@ -1,5 +1,5 @@
 import { FolderOpen, Save } from "lucide-react";
-import { ResetGameButton } from "@/components/board/ResetGameButton";
+import { ResetGameButton } from "@/components/notebook/ResetGameButton";
 import { Stone } from "@/components/database/Stone";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,8 @@ export interface NotebookPanelProps {
   file: string | null;
   /** The game has changed since it was opened, saved or reset. */
   canSave: boolean;
-  /** Resets the board for a new game. */
+  /** Goes back to the game as recorded in its file, or for a game of no
+   * file, resets the board for a new game. */
   onReset: () => void;
   /** Opens a game file. */
   onOpenFile: () => void;
@@ -61,7 +62,12 @@ export function NotebookPanel({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-1.5">
-        <ResetGameButton onReset={onReset} />
+        <ResetGameButton
+          ofFile={file !== null}
+          // A file's game unchanged has nothing to go back to.
+          disabled={file !== null && !canSave}
+          onReset={onReset}
+        />
         <Input
           readOnly
           value={file ?? ""}

@@ -217,8 +217,8 @@ export function App() {
    * off the desktop app; null for a game from no file. */
   const [gameFile, setGameFile] = useState<string | null>(null);
   /** The moves as last opened, saved or reset: Save is off while the game
-   * is still these. */
-  const [savedKey, setSavedKey] = useState("");
+   * is still these, and Reset goes back to them for a game of a file. */
+  const [savedMoves, setSavedMoves] = useState<PointDto[]>([]);
   /** The file the game being loaded comes from, taken by `loadRecord`: null
    * for a game from no file (pasted, from the database, …). */
   const loadingFileRef = useRef<string | null>(null);
@@ -820,7 +820,7 @@ export function App() {
         gameRef.current = next;
         setGame(next);
         setGameFile(file);
-        if (file !== null) setSavedKey(movesKey(next.allMoves));
+        if (file !== null) setSavedMoves(next.allMoves);
         setAnalyses([]);
         setMateRun(null);
         setMateLine(null);
@@ -1258,7 +1258,18 @@ export function App() {
     mateReturnRef.current = null;
     setStatus("");
     setGameFile(null);
-    setSavedKey("");
+    setSavedMoves([]);
+  };
+
+  /** Reset: back to the moves as recorded in the game's file, or for a game
+   * of no file, an empty board. */
+  const handleReset = () => {
+    if (gameFile === null) {
+      resetGame();
+      return;
+    }
+    loadingFileRef.current = gameFile;
+    void loadRecord({ label: gameFile, moves: savedMoves });
   };
 
   /** Open: the system's open dialog, or the browser's file picker. */
@@ -1279,7 +1290,6 @@ export function App() {
    * dialog says for a game from no file; off the desktop app, a download. */
   const handleSaveFile = async () => {
     const moves = game.allMoves;
-    const key = movesKey(moves);
     try {
       let saved: string | null;
       if (client.saveGameFile && client.saveFile) {
@@ -1297,7 +1307,7 @@ export function App() {
       }
       if (saved !== null) {
         setGameFile(saved);
-        setSavedKey(key);
+        setSavedMoves(moves);
         toast.success("Saved the game", { description: saved });
       }
     } catch (err) {
@@ -1503,7 +1513,6 @@ export function App() {
                   autoPlaying={autoPlaying}
                   engineSides={engineSides}
                   canPlayNow={playNowMove !== null}
-                  onReset={resetGame}
                   onFirst={() => navigate("first")}
                   onUndo={() => navigate("undo")}
                   onRedo={() => navigate("redo")}
@@ -1574,8 +1583,8 @@ export function App() {
                     evalHistory={evalHistory}
                     onSelectPly={(p) => void navigateToPly(p)}
                     file={gameFile}
-                    canSave={movesKey(game.allMoves) !== savedKey}
-                    onReset={resetGame}
+                    canSave={movesKey(game.allMoves) !== movesKey(savedMoves)}
+                    onReset={handleReset}
                     onOpenFile={() => void handleOpenFile()}
                     onSaveFile={() => void handleSaveFile()}
                   />
