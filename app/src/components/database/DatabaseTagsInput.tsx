@@ -1,5 +1,14 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Search, Trophy, Users, X } from "lucide-react";
+import { Ellipsis, Search, Trophy, Users, X } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Popover,
   PopoverAnchor,
@@ -21,17 +30,19 @@ type Option =
   | { kind: "suggestion"; suggestion: DatabaseSuggestionDto }
   | { kind: "keyword"; text: string };
 
-const NEXT_COLOR: Record<PlayerColor, PlayerColor> = {
-  any: "black",
-  black: "white",
-  white: "any",
-};
+const COLORS: { color: PlayerColor; label: string; text: string }[] = [
+  { color: "any", label: "Either", text: "in either colour" },
+  { color: "black", label: "Black", text: "with Black" },
+  { color: "white", label: "White", text: "with White" },
+];
 
-const COLOR_TEXT: Record<PlayerColor, string> = {
-  any: "in either colour",
-  black: "with Black",
-  white: "with White",
-};
+function ColorIcon({ color }: { color: PlayerColor }) {
+  return color === "any" ? (
+    <Users className="size-3.5 shrink-0" />
+  ) : (
+    <Stone color={color} />
+  );
+}
 
 function sameTag(a: DatabaseTag, b: DatabaseTag): boolean {
   if (a.kind === "keyword" || b.kind === "keyword") {
@@ -44,23 +55,25 @@ function sameTag(a: DatabaseTag, b: DatabaseTag): boolean {
   return a.kind === b.kind && a.id === b.id;
 }
 
-function tagOf(option: Option): DatabaseTag {
+function tagOf(option: Option, color: PlayerColor = "any"): DatabaseTag {
   if (option.kind === "keyword") return { kind: "keyword", text: option.text };
   const s = option.suggestion;
   return s.kind === "player"
-    ? { kind: "player", id: s.id, name: s.name, color: "any" }
+    ? { kind: "player", id: s.id, name: s.name, color }
     : { kind: "event", id: s.id, name: s.name };
+}
+
+function optionKey(o: Option): string {
+  return o.kind === "keyword"
+    ? "keyword"
+    : `${o.suggestion.kind}-${o.suggestion.id}`;
 }
 
 function TagIcon({ tag }: { tag: DatabaseTag }) {
   const icon = "size-3.5 shrink-0";
   switch (tag.kind) {
     case "player":
-      return tag.color === "any" ? (
-        <Users className={icon} />
-      ) : (
-        <Stone color={tag.color} />
-      );
+      return <ColorIcon color={tag.color} />;
     case "event":
       return <Trophy className={icon} />;
     case "keyword":
@@ -75,7 +88,7 @@ function tagText(tag: DatabaseTag): string {
 function tagTitle(tag: DatabaseTag): string {
   switch (tag.kind) {
     case "player":
-      return `Player ${COLOR_TEXT[tag.color]}: ${tag.name} (click for ${COLOR_TEXT[NEXT_COLOR[tag.color]]})`;
+      return `Player ${COLORS.find((c) => c.color === tag.color)?.text}: ${tag.name}`;
     case "event":
       return `Event: ${tag.name}`;
     case "keyword":
@@ -86,17 +99,19 @@ function tagTitle(tag: DatabaseTag): string {
 /**
  * The Database tab's search box: players and tournaments suggested as a
  * name is typed, each picked one kept as a tag. Every player's tag must
- * hold (a player's in the colour set by clicking it), and any one event's;
+ * hold (in the colour chosen from its menu), and any one event's;
  * text not picked from the suggestions is kept as a keyword.
  */
 export function DatabaseTagsInput({
   tags,
   onChangeTags,
   onSuggest,
+  inputRef: givenInputRef,
 }: {
   tags: DatabaseTag[];
   onChangeTags: (tags: DatabaseTag[]) => void;
   onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
 }) {
   const [text, setText] = useState("");
   const [suggestions, setSuggestions] = useState<DatabaseSuggestionDto[]>([]);
@@ -104,7 +119,10 @@ export function DatabaseTagsInput({
   const [focused, setFocused] = useState(false);
   /** Closed with Escape or a click away, until the text changes. */
   const [dismissed, setDismissed] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  /** The suggestion whose colour menu is open, by its key. */
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const ownInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = givenInputRef ?? ownInputRef;
   const anchorRef = useRef<HTMLDivElement>(null);
   /** Each request's number: an answer to an older one is dropped. */
   const seq = useRef(0);
@@ -138,11 +156,11 @@ export function DatabaseTagsInput({
             .filter((o) => !tags.some((t) => sameTag(t, tagOf(o)))),
           { kind: "keyword", text: query },
         ];
-  const open = focused && !dismissed && options.length > 0;
+  const open = (focused || menuFor !== null) && !dismissed && options.length > 0;
   const current = Math.min(active, options.length - 1);
 
-  const pick = (option: Option) => {
-    const tag = tagOf(option);
+  const pick = (option: Option, color?: PlayerColor) => {
+    const tag = tagOf(option, color);
     if (!tags.some((t) => sameTag(t, tag))) onChangeTags([...tags, tag]);
     setText("");
     setActive(0);
@@ -154,13 +172,9 @@ export function DatabaseTagsInput({
     inputRef.current?.focus();
   };
 
-  const cycleColor = (index: number) => {
+  const setColor = (index: number, color: PlayerColor) => {
     onChangeTags(
-      tags.map((t, i) =>
-        i === index && t.kind === "player"
-          ? { ...t, color: NEXT_COLOR[t.color] }
-          : t,
-      ),
+      tags.map((t, i) => (i === index && t.kind === "player" ? { ...t, color } : t)),
     );
   };
 
@@ -178,6 +192,22 @@ export function DatabaseTagsInput({
         }
         const step = e.key === "ArrowDown" ? 1 : -1;
         setActive((current + step + options.length) % options.length);
+        break;
+      }
+      case "ArrowRight": {
+        // At the end of the text: the active player's colour menu.
+        const o = options[current];
+        const input = e.currentTarget;
+        if (
+          !open ||
+          o?.kind !== "suggestion" ||
+          o.suggestion.kind !== "player" ||
+          input.selectionStart !== input.value.length
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setMenuFor(optionKey(o));
         break;
       }
       case "Enter":
@@ -211,8 +241,9 @@ export function DatabaseTagsInput({
         <div
           ref={anchorRef}
           className={cn(
-            "flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs transition-[color,box-shadow] dark:bg-input/30",
-            focused && "border-ring ring-[3px] ring-ring/50",
+            "flex min-h-9 w-full cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-transparent px-2 py-1 text-sm shadow-xs transition-colors dark:bg-input/30",
+            // A thicker border, the padding keeping the content in place.
+            focused && "border-2 border-ring px-[7px] py-[3px]",
           )}
           onMouseDown={(e) => {
             // A click on the box but off the input still types into it.
@@ -229,15 +260,37 @@ export function DatabaseTagsInput({
               className="flex h-6 max-w-full min-w-0 items-center gap-1 rounded-sm bg-secondary pr-0.5 pl-1.5 text-xs text-secondary-foreground"
             >
               {tag.kind === "player" ? (
-                <button
-                  type="button"
-                  className="flex min-w-0 items-center gap-1"
-                  title={tagTitle(tag)}
-                  onClick={() => cycleColor(i)}
-                >
-                  <TagIcon tag={tag} />
-                  <span className="truncate">{tagText(tag)}</span>
-                </button>
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex min-w-0 items-center gap-1"
+                      title={tagTitle(tag)}
+                    >
+                      <TagIcon tag={tag} />
+                      <span className="truncate">{tagText(tag)}</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="start"
+                    onCloseAutoFocus={(e) => {
+                      e.preventDefault();
+                      inputRef.current?.focus();
+                    }}
+                  >
+                    <DropdownMenuRadioGroup
+                      value={tag.color}
+                      onValueChange={(c) => setColor(i, c as PlayerColor)}
+                    >
+                      {COLORS.map((c) => (
+                        <DropdownMenuRadioItem key={c.color} value={c.color}>
+                          <ColorIcon color={c.color} />
+                          {c.label}
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : (
                 <span className="flex min-w-0 items-center gap-1" title={tagTitle(tag)}>
                   <TagIcon tag={tag} />
@@ -282,18 +335,18 @@ export function DatabaseTagsInput({
         onOpenAutoFocus={(e) => e.preventDefault()}
         onCloseAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => {
-          if (anchorRef.current?.contains(e.target as Node)) e.preventDefault();
-          else setDismissed(true);
+          // The box itself, or a colour menu (a layer of its own).
+          if (anchorRef.current?.contains(e.target as Node) || menuFor !== null) {
+            e.preventDefault();
+          } else {
+            setDismissed(true);
+          }
         }}
       >
         <div id={listId} role="listbox" aria-label="Suggestions">
           {options.map((o, i) => (
             <div
-              key={
-                o.kind === "keyword"
-                  ? "keyword"
-                  : `${o.suggestion.kind}-${o.suggestion.id}`
-              }
+              key={optionKey(o)}
               id={optionId(i)}
               role="option"
               aria-selected={i === current}
@@ -329,6 +382,18 @@ export function DatabaseTagsInput({
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
                     {o.suggestion.games.toLocaleString()}
                   </span>
+                  {o.suggestion.kind === "player" ? (
+                    <ColorMenu
+                      name={o.suggestion.name}
+                      open={menuFor === optionKey(o)}
+                      onOpenChange={(on) => setMenuFor(on ? optionKey(o) : null)}
+                      onPick={(color) => pick(o, color)}
+                      onClosed={() => inputRef.current?.focus()}
+                    />
+                  ) : (
+                    // Keeps the counts of every row in one column.
+                    <span className="size-6 shrink-0" />
+                  )}
                 </>
               )}
             </div>
@@ -336,5 +401,57 @@ export function DatabaseTagsInput({
         </div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+/** A player's suggestion's menu: the player picked in either colour, or
+ * with Black or White. */
+function ColorMenu({
+  name,
+  open,
+  onOpenChange,
+  onPick,
+  onClosed,
+}: {
+  name: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (color: PlayerColor) => void;
+  onClosed: () => void;
+}) {
+  return (
+    <DropdownMenu modal={false} open={open} onOpenChange={onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          tabIndex={-1}
+          className="-my-1 flex size-6 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:bg-background hover:text-foreground data-[state=open]:bg-background data-[state=open]:text-foreground"
+          aria-label={`${name} in a colour`}
+          // The row picks the player in either colour.
+          onClick={(e) => e.stopPropagation()}
+        >
+          <Ellipsis className="size-4" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        // Events in a portal still reach the row in React: not its click.
+        onClick={(e) => e.stopPropagation()}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          onClosed();
+        }}
+      >
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          {name}
+        </DropdownMenuLabel>
+        {COLORS.map((c) => (
+          <DropdownMenuItem key={c.color} onSelect={() => onPick(c.color)}>
+            <ColorIcon color={c.color} />
+            {c.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

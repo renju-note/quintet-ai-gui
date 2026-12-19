@@ -933,6 +933,8 @@ export interface DatabaseInfoDto {
   /** Games left out. */
   skipped: number;
   rules: DatabaseRuleDto[];
+  /** The years games were played in, oldest first. */
+  years: number[];
 }
 
 /** A search of the games database: every condition given must hold. */
@@ -949,6 +951,8 @@ export interface DatabaseQueryDto {
   /** Any of these rules; empty for any. */
   rules: number[];
   result: GameResultDto | null;
+  /** Any of these results; empty for any. */
+  results?: GameResultDto[];
   /** Players who each played the game, in either colour. */
   playerIds?: number[];
   /** Players who each played the game with Black. */

@@ -1,4 +1,4 @@
-import { CalendarDays, FolderOpen, Grid3x3, LoaderCircle } from "lucide-react";
+import { FolderOpen, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -21,7 +21,7 @@ import {
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { conditions, type Condition } from "./DatabaseSearchDialog";
+import { DatabaseConditions } from "./DatabaseConditions";
 import { DatabaseTagsInput } from "./DatabaseTagsInput";
 import { Stone } from "./Stone";
 import type { DatabaseFilters } from "./useDatabase";
@@ -37,6 +37,8 @@ export interface DatabasePanelProps {
   onChangeFilters: (f: DatabaseFilters) => void;
   /** Up to `limit` players and tournaments whose names hold `text`. */
   onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
+  /** The search box's input, to focus from the toolbar's Search. */
+  searchInputRef?: React.RefObject<HTMLInputElement | null>;
   /** The search's result for the board's position, or for no position. */
   result: DatabaseSearchDto | null;
   searching: boolean;
@@ -69,8 +71,8 @@ export function resultText(r: GameResultDto): string {
 }
 
 /** The Database tab: the games of a RIF file the user opens that meet the
- * players and events of its search box and the other conditions (set in
- * the toolbar's Search), and the moves played next
+ * players and events of its search box and the conditions under it, and
+ * the moves played next
  * in the board's position. The file is opened and closed in the toolbar's
  * menu in the time control's place. */
 export function DatabasePanel(props: DatabasePanelProps) {
@@ -102,46 +104,14 @@ export function DatabasePanel(props: DatabasePanelProps) {
         tags={props.filters.tags}
         onChangeTags={(tags) => props.onChangeFilters({ ...props.filters, tags })}
         onSuggest={props.onSuggest}
+        inputRef={props.searchInputRef}
       />
-      <Conditions {...props} info={info} />
+      <DatabaseConditions
+        info={info}
+        filters={props.filters}
+        onChangeFilters={props.onChangeFilters}
+      />
       <Results {...props} />
-    </div>
-  );
-}
-
-function ConditionIcon({ kind }: { kind: Condition["kind"] }) {
-  const icon = "size-3.5 shrink-0";
-  switch (kind) {
-    case "position":
-      return <Grid3x3 className={icon} />;
-    case "years":
-      return <CalendarDays className={icon} />;
-    default:
-      return null;
-  }
-}
-
-/** The search conditions besides the search box's tags in one line, each
- * by its icon; they are set in the toolbar's Search. */
-function Conditions(props: DatabasePanelProps & { info: DatabaseInfoDto }) {
-  const list = conditions(props.filters, props.info);
-  if (list.length === 0 && props.filters.tags.length > 0) return null;
-  return (
-    <div className="flex min-w-0 items-center gap-x-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
-      {list.length === 0 ? (
-        <span>All games</span>
-      ) : (
-        list.map((c) => (
-          <span
-            key={`${c.kind}-${c.label}`}
-            className="flex min-w-0 items-center gap-1"
-            title={c.text ? `${c.label}: ${c.text}` : c.label}
-          >
-            <ConditionIcon kind={c.kind} />
-            {c.text && <span className="truncate">{c.text}</span>}
-          </span>
-        ))
-      )}
     </div>
   );
 }
@@ -199,8 +169,7 @@ function Results(props: DatabasePanelProps) {
         <TabsContent value="stats">
           {!props.filters.usePosition ? (
             <Empty>
-              The moves played next are counted with Board position in
-              Search.
+              The moves played next are counted with Position on.
             </Empty>
           ) : r.nextMoves.length > 0 ? (
             <NextMoves {...props} result={r} />

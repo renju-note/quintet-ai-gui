@@ -87,7 +87,7 @@ const MATE_NAV_CLASS =
   "border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 dark:border-purple-400/30 dark:bg-purple-500/20 dark:hover:bg-purple-500/30";
 /** Play's colours, in Auto mode and in Mate mode. */
 /** The mate line's toggle when on: purple, like the arrows in Mate mode. */
-const MATE_TOGGLE_ON_CLASS =
+export const MATE_TOGGLE_ON_CLASS =
   "data-[state=on]:border-purple-500/30 data-[state=on]:bg-purple-500/10 data-[state=on]:text-foreground data-[state=on]:hover:bg-purple-500/20 dark:data-[state=on]:border-purple-400/30 dark:data-[state=on]:bg-purple-500/20 dark:data-[state=on]:hover:bg-purple-500/30";
 /** Stop's colours, also Clear's in Mate mode. */
 const STOP_CLASS =
@@ -128,7 +128,7 @@ export interface DatabaseControls {
   opening: boolean;
   onOpen: () => void;
   onClose: () => void;
-  /** Opens the search conditions. */
+  /** Focuses the search box of the Database tab. */
   onOpenSearch: () => void;
   /** Conditions other than the defaults are set: Reset is on. */
   searchSet: boolean;
@@ -719,7 +719,7 @@ export function BoardControls({
             <TooltipContent>
               {database.file === null
                 ? "Open a database to search it"
-                : "Search by position, player, event, year, rule and result"}
+                : "Search by player and event"}
             </TooltipContent>
           </Tooltip>
         ) : (

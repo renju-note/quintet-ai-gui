@@ -40,8 +40,12 @@ export interface DatabaseFilters {
   yearFrom: string;
   yearTo: string;
   rule: RuleFilter;
-  result: GameResultDto | "any";
+  /** Any of these results; none for any. */
+  results: DecidedResult[];
 }
+
+/** A result a search can ask for. */
+export type DecidedResult = Exclude<GameResultDto, "unknown">;
 
 export const DEFAULT_DATABASE_FILTERS: DatabaseFilters = {
   usePosition: true,
@@ -49,8 +53,21 @@ export const DEFAULT_DATABASE_FILTERS: DatabaseFilters = {
   yearFrom: "",
   yearTo: "",
   rule: "all",
-  result: "any",
+  results: [],
 };
+
+/** Whether the search conditions are the defaults, as typed or not. */
+export function filtersAreDefault(f: DatabaseFilters): boolean {
+  const d = DEFAULT_DATABASE_FILTERS;
+  return (
+    f.usePosition === d.usePosition &&
+    f.tags.length === 0 &&
+    f.yearFrom.trim() === d.yearFrom &&
+    f.yearTo.trim() === d.yearTo &&
+    f.rule === d.rule &&
+    f.results.length === 0
+  );
+}
 
 const PAGE = 100;
 /** How long typing pauses before a search. */
@@ -155,7 +172,8 @@ export function useDatabase(
       yearFrom: year(filters.yearFrom),
       yearTo: year(filters.yearTo),
       rules: ruleIds(info, filters.rule),
-      result: filters.result === "any" ? null : filters.result,
+      result: null,
+      results: filters.results,
       offset: 0,
       limit: PAGE,
     };

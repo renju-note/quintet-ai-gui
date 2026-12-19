@@ -117,6 +117,8 @@ pub struct DatabaseInfoDto {
     /// Games left out: without an id, or with moves that are not moves.
     pub skipped: usize,
     pub rules: Vec<DatabaseRuleDto>,
+    /// The years games were played in, oldest first.
+    pub years: Vec<u16>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -150,6 +152,8 @@ pub struct DatabaseQueryDto {
     /// Any of these rules; empty for any rule.
     pub rules: Vec<u32>,
     pub result: Option<GameResult>,
+    /// Any of these results; empty for any.
+    pub results: Vec<GameResult>,
     /// Players who each played the game, in either colour.
     pub player_ids: Vec<u32>,
     /// Players who each played the game with Black.
@@ -395,6 +399,14 @@ impl Database {
         for g in &self.games {
             *counts.entry(g.rule).or_default() += 1;
         }
+        let mut years: Vec<u16> = self
+            .tournaments
+            .values()
+            .filter(|t| t.games > 0 && t.year > 0)
+            .map(|t| t.year)
+            .collect();
+        years.sort_unstable();
+        years.dedup();
         DatabaseInfoDto {
             date: self.date.clone(),
             games: self.games.len(),
@@ -413,6 +425,7 @@ impl Database {
                     games: counts.get(&r.id).copied().unwrap_or(0),
                 })
                 .collect(),
+            years,
         }
     }
 
@@ -831,6 +844,9 @@ impl<'a> Filter<'a> {
             return false;
         }
         if self.q.result.is_some_and(|r| r != g.result) {
+            return false;
+        }
+        if !self.q.results.is_empty() && !self.q.results.contains(&g.result) {
             return false;
         }
         if let Some(ts) = &self.tournaments

@@ -30,11 +30,8 @@ import {
   resultText,
 } from "@/components/database/DatabasePanel";
 import {
-  DatabaseSearchDialog,
-  filtersAreDefault,
-} from "@/components/database/DatabaseSearchDialog";
-import {
   DEFAULT_DATABASE_FILTERS,
+  filtersAreDefault,
   useDatabase,
 } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
@@ -219,7 +216,8 @@ export function App() {
   /** The browser's file picker, for File > Open off the desktop app. */
   const fileInputRef = useRef<HTMLInputElement>(null);
   const databaseInputRef = useRef<HTMLInputElement>(null);
-  const [databaseSearchOpen, setDatabaseSearchOpen] = useState(false);
+  /** The Database tab's search box, focused by the toolbar's Search. */
+  const databaseSearchRef = useRef<HTMLInputElement>(null);
   /** A game found, shown over the board until it is opened or let go. */
   const [databasePreview, setDatabasePreview] =
     useState<DatabaseGameDto | null>(null);
@@ -1421,7 +1419,7 @@ export function App() {
                             setCandidateFocus(null);
                             database.close();
                           },
-                          onOpenSearch: () => setDatabaseSearchOpen(true),
+                          onOpenSearch: () => databaseSearchRef.current?.focus(),
                           searchSet: !filtersAreDefault(database.filters),
                           onResetSearch: () =>
                             database.setFilters(DEFAULT_DATABASE_FILTERS),
@@ -1575,6 +1573,7 @@ export function App() {
                     filters={database.filters}
                     onChangeFilters={database.setFilters}
                     onSuggest={database.suggest}
+                    searchInputRef={databaseSearchRef}
                     result={
                       database.resultKey ===
                       (database.filters.usePosition ? currentKey : null)
@@ -1681,13 +1680,6 @@ export function App() {
           if (file) void database.openFile(file);
           e.target.value = "";
         }}
-      />
-      <DatabaseSearchDialog
-        open={databaseSearchOpen}
-        onOpenChange={setDatabaseSearchOpen}
-        info={database.info}
-        filters={database.filters}
-        onChangeFilters={database.setFilters}
       />
       <PasteMovesDialog
         open={pasteOpen}

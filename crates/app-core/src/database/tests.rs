@@ -78,6 +78,7 @@ fn reads_the_lists_and_games() {
     assert_eq!((info.truncated, info.skipped), (1, 1));
     // Every game's position after each of its moves: 5 + 5 + 5 + 0 + 1.
     assert_eq!(info.positions, 16);
+    assert_eq!(info.years, vec![2001, 2020]);
     let classic = info.rules.iter().find(|r| r.id == 1).unwrap();
     assert_eq!(
         (classic.name.as_str(), classic.category, classic.games),
@@ -174,6 +175,22 @@ fn filters_by_player_and_tournament_ids() {
         }),
         vec![3]
     );
+}
+
+#[test]
+fn filters_by_any_of_the_results() {
+    let d = db();
+    let q = |results: Vec<GameResult>| {
+        ids(&d
+            .search(&DatabaseQueryDto {
+                results,
+                ..Default::default()
+            })
+            .unwrap())
+    };
+    assert_eq!(q(vec![GameResult::Black]), vec![5, 4, 1]);
+    assert_eq!(q(vec![GameResult::White, GameResult::Draw]), vec![3, 2]);
+    assert_eq!(q(vec![]), vec![3, 2, 5, 4, 1]);
 }
 
 #[test]
