@@ -222,32 +222,41 @@ fn suggests_players_and_tournaments() {
             .collect::<Vec<_>>()
     };
     use SuggestionKind::{Event, Player};
-    // At a name's start before at a word's, then elsewhere.
+    // Players at a name's start before at a word's, then elsewhere, each
+    // most played first; then tournaments, newest first.
     assert_eq!(
         names("o"),
         vec![
-            (Event, "Old Cup & Open".into(), 3),
             (Player, "Ando O'Meritee".into(), 2),
             (Player, "Taro Yamada".into(), 5),
             (Player, "Hanako Sato".into(), 3),
+            (Event, "Old Cup & Open".into(), 3),
         ]
     );
-    // Most played first; either order of the names; the native name.
     assert_eq!(
         names("cup"),
         vec![
+            (Event, "New Cup".into(), 2),
             (Event, "Old Cup & Open".into(), 3),
-            (Event, "New Cup".into(), 2)
         ]
     );
+    // Either order of the names; the native name.
     assert_eq!(names("yamada t"), vec![(Player, "Taro Yamada".into(), 5)]);
     assert_eq!(names("山田"), vec![(Player, "Taro Yamada".into(), 5)]);
     // Not by country.
     assert!(names("jpn").is_empty());
     assert!(names(" ").is_empty());
-    assert_eq!(d.suggest("a", 2).len(), 2);
+    // Up to `limit` of each.
+    assert_eq!(
+        d.suggest("a", 1)
+            .into_iter()
+            .map(|s| s.kind)
+            .collect::<Vec<_>>(),
+        vec![Player]
+    );
+    assert_eq!(d.suggest("cup", 1).len(), 1);
     let s = &d.suggest("new", 1)[0];
-    assert_eq!((s.id, s.detail.as_str()), (20, "2020"));
+    assert_eq!((s.id, s.detail.as_str()), (20, "2020-05-01"));
     let s = &d.suggest("taro", 1)[0];
     assert_eq!((s.id, s.detail.as_str()), (1, "JPN"));
 }

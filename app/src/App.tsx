@@ -29,11 +29,7 @@ import {
   type DatabaseView,
   resultText,
 } from "@/components/database/DatabasePanel";
-import {
-  DEFAULT_DATABASE_FILTERS,
-  filtersAreDefault,
-  useDatabase,
-} from "@/components/database/useDatabase";
+import { useDatabase } from "@/components/database/useDatabase";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { getEngineClient } from "@/engine";
@@ -231,6 +227,8 @@ export function App() {
   /** The moves played next, on the board in the Database tab. */
   const [showDatabaseMarks, setShowDatabaseMarks] = useState(true);
   const [databaseView, setDatabaseView] = useState<DatabaseView>("games");
+  /** Whether the Database tab shows its detailed search conditions. */
+  const [databaseConditions, setDatabaseConditions] = useState(false);
 
   /** Wraps the board, whose SVG Screenshot renders. */
   const boardRef = useRef<HTMLDivElement>(null);
@@ -1420,9 +1418,6 @@ export function App() {
                             database.close();
                           },
                           onOpenSearch: () => databaseSearchRef.current?.focus(),
-                          searchSet: !filtersAreDefault(database.filters),
-                          onResetSearch: () =>
-                            database.setFilters(DEFAULT_DATABASE_FILTERS),
                           preview: databasePreview && {
                             label: databasePreview.label,
                             result: resultText(databasePreview.row.result),
@@ -1574,6 +1569,8 @@ export function App() {
                     onChangeFilters={database.setFilters}
                     onSuggest={database.suggest}
                     searchInputRef={databaseSearchRef}
+                    showConditions={databaseConditions}
+                    onToggleConditions={setDatabaseConditions}
                     result={
                       database.resultKey ===
                       (database.filters.usePosition ? currentKey : null)

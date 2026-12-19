@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Ellipsis, Search, Trophy, Users, X } from "lucide-react";
 import {
   DropdownMenu,
@@ -19,8 +19,8 @@ import { cn } from "@/lib/utils";
 import { Stone } from "./Stone";
 import type { DatabaseTag, PlayerColor } from "./useDatabase";
 
-/** How many players and tournaments are offered at once. */
-const SUGGESTIONS = 10;
+/** How many players, and how many tournaments, are offered at once. */
+const SUGGESTIONS = 8;
 /** How long typing pauses before suggestions are asked for. */
 const DEBOUNCE_MS = 80;
 
@@ -61,6 +61,11 @@ function tagOf(option: Option, color: PlayerColor = "any"): DatabaseTag {
   return s.kind === "player"
     ? { kind: "player", id: s.id, name: s.name, color }
     : { kind: "event", id: s.id, name: s.name };
+}
+
+/** The options come in groups: players, events, then the keyword. */
+function optionGroup(o: Option): string {
+  return o.kind === "keyword" ? "keyword" : o.suggestion.kind;
 }
 
 function optionKey(o: Option): string {
@@ -156,7 +161,8 @@ export function DatabaseTagsInput({
             .filter((o) => !tags.some((t) => sameTag(t, tagOf(o)))),
           { kind: "keyword", text: query },
         ];
-  const open = (focused || menuFor !== null) && !dismissed && options.length > 0;
+  const open =
+    (focused || menuFor !== null) && !dismissed && options.length > 0;
   const current = Math.min(active, options.length - 1);
 
   const pick = (option: Option, color?: PlayerColor) => {
@@ -174,7 +180,9 @@ export function DatabaseTagsInput({
 
   const setColor = (index: number, color: PlayerColor) => {
     onChangeTags(
-      tags.map((t, i) => (i === index && t.kind === "player" ? { ...t, color } : t)),
+      tags.map((t, i) =>
+        i === index && t.kind === "player" ? { ...t, color } : t,
+      ),
     );
   };
 
@@ -256,7 +264,11 @@ export function DatabaseTagsInput({
           <Search className="size-4 shrink-0 text-muted-foreground" />
           {tags.map((tag, i) => (
             <span
-              key={tag.kind === "keyword" ? `k-${tag.text}` : `${tag.kind}-${tag.id}`}
+              key={
+                tag.kind === "keyword"
+                  ? `k-${tag.text}`
+                  : `${tag.kind}-${tag.id}`
+              }
               className="flex h-6 max-w-full min-w-0 items-center gap-1 rounded-sm bg-secondary pr-0.5 pl-1.5 text-xs text-secondary-foreground"
             >
               {tag.kind === "player" ? (
@@ -292,7 +304,10 @@ export function DatabaseTagsInput({
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <span className="flex min-w-0 items-center gap-1" title={tagTitle(tag)}>
+                <span
+                  className="flex min-w-0 items-center gap-1"
+                  title={tagTitle(tag)}
+                >
                   <TagIcon tag={tag} />
                   <span className="truncate">{tagText(tag)}</span>
                 </span>
@@ -336,7 +351,10 @@ export function DatabaseTagsInput({
         onCloseAutoFocus={(e) => e.preventDefault()}
         onInteractOutside={(e) => {
           // The box itself, or a colour menu (a layer of its own).
-          if (anchorRef.current?.contains(e.target as Node) || menuFor !== null) {
+          if (
+            anchorRef.current?.contains(e.target as Node) ||
+            menuFor !== null
+          ) {
             e.preventDefault();
           } else {
             setDismissed(true);
@@ -345,58 +363,66 @@ export function DatabaseTagsInput({
       >
         <div id={listId} role="listbox" aria-label="Suggestions">
           {options.map((o, i) => (
-            <div
-              key={optionKey(o)}
-              id={optionId(i)}
-              role="option"
-              aria-selected={i === current}
-              className={cn(
-                "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none",
-                i === current && "bg-accent text-accent-foreground",
+            <Fragment key={optionKey(o)}>
+              {i > 0 && optionGroup(options[i - 1]) !== optionGroup(o) && (
+                <div role="separator" className="-mx-1 my-1 h-px bg-border" />
               )}
-              // Keeps the focus in the input.
-              onMouseDown={(e) => e.preventDefault()}
-              onMouseMove={() => i !== current && setActive(i)}
-              onClick={() => pick(o)}
-            >
-              {o.kind === "keyword" ? (
-                <>
-                  <Search className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate">
-                    Names holding “{o.text}”
-                  </span>
-                </>
-              ) : (
-                <>
-                  {o.suggestion.kind === "player" ? (
-                    <Users className="size-3.5 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <Trophy className="size-3.5 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="min-w-0 truncate">{o.suggestion.name}</span>
-                  {o.suggestion.detail && (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {o.suggestion.detail}
+              <div
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === current}
+                className={cn(
+                  "flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm select-none",
+                  i === current && "bg-accent text-accent-foreground",
+                )}
+                // Keeps the focus in the input.
+                onMouseDown={(e) => e.preventDefault()}
+                onMouseMove={() => i !== current && setActive(i)}
+                onClick={() => pick(o)}
+              >
+                {o.kind === "keyword" ? (
+                  <>
+                    <Search className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 truncate">
+                      Names holding “{o.text}”
                     </span>
-                  )}
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {o.suggestion.games.toLocaleString()}
-                  </span>
-                  {o.suggestion.kind === "player" ? (
-                    <ColorMenu
-                      name={o.suggestion.name}
-                      open={menuFor === optionKey(o)}
-                      onOpenChange={(on) => setMenuFor(on ? optionKey(o) : null)}
-                      onPick={(color) => pick(o, color)}
-                      onClosed={() => inputRef.current?.focus()}
-                    />
-                  ) : (
-                    // Keeps the counts of every row in one column.
-                    <span className="size-6 shrink-0" />
-                  )}
-                </>
-              )}
-            </div>
+                  </>
+                ) : (
+                  <>
+                    {o.suggestion.kind === "player" ? (
+                      <Users className="size-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <Trophy className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="min-w-0 truncate">
+                      {o.suggestion.name}
+                    </span>
+                    {o.suggestion.detail && (
+                      <span className="shrink-0 text-xs text-muted-foreground">
+                        {o.suggestion.detail}
+                      </span>
+                    )}
+                    <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
+                      {o.suggestion.games.toLocaleString()}
+                    </span>
+                    {o.suggestion.kind === "player" ? (
+                      <ColorMenu
+                        name={o.suggestion.name}
+                        open={menuFor === optionKey(o)}
+                        onOpenChange={(on) =>
+                          setMenuFor(on ? optionKey(o) : null)
+                        }
+                        onPick={(color) => pick(o, color)}
+                        onClosed={() => inputRef.current?.focus()}
+                      />
+                    ) : (
+                      // Keeps the counts of every row in one column.
+                      <span className="size-6 shrink-0" />
+                    )}
+                  </>
+                )}
+              </div>
+            </Fragment>
           ))}
         </div>
       </PopoverContent>

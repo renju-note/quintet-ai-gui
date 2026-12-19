@@ -429,62 +429,67 @@ impl Database {
         }
     }
 
-    /// Up to `limit` players and tournaments whose names hold `text`: those
-    /// that start with it first, then those with a word that does, each
-    /// most played first.
+    /// Up to `limit` players and up to `limit` tournaments whose names
+    /// hold `text`: the players, those whose names start with it first,
+    /// then those with a word that does, each most played first; then the
+    /// tournaments, newest first.
     pub fn suggest(&self, text: &str, limit: usize) -> Vec<DatabaseSuggestionDto> {
         let text = text.trim().to_lowercase();
         if text.is_empty() {
             return vec![];
         }
-        let mut found: Vec<(u8, DatabaseSuggestionDto)> = self
+        let mut players: Vec<(u8, u32, &Player)> = self
             .players
             .iter()
             .filter(|(_, p)| p.games > 0)
-            .filter_map(|(&id, p)| {
-                let rank = match_rank(&p.names, &text)?;
-                Some((
-                    rank,
-                    DatabaseSuggestionDto {
-                        kind: SuggestionKind::Player,
-                        id,
-                        name: p.display.clone(),
-                        detail: p.country.clone(),
-                        games: p.games,
-                    },
-                ))
-            })
-            .chain(
-                self.tournaments
-                    .iter()
-                    .filter(|(_, t)| t.games > 0)
-                    .filter_map(|(&id, t)| {
-                        let rank = match_rank(&t.search, &text)?;
-                        Some((
-                            rank,
-                            DatabaseSuggestionDto {
-                                kind: SuggestionKind::Event,
-                                id,
-                                name: t.name.clone(),
-                                detail: if t.year > 0 {
-                                    t.year.to_string()
-                                } else {
-                                    String::new()
-                                },
-                                games: t.games,
-                            },
-                        ))
-                    }),
-            )
+            .filter_map(|(&id, p)| Some((match_rank(&p.names, &text)?, id, p)))
             .collect();
-        found.sort_by(|(ra, a), (rb, b)| {
+        players.sort_by(|(ra, ia, a), (rb, ib, b)| {
             ra.cmp(rb)
                 .then(b.games.cmp(&a.games))
-                .then(a.name.cmp(&b.name))
-                .then(a.id.cmp(&b.id))
+                .then(a.display.cmp(&b.display))
+                .then(ia.cmp(ib))
         });
-        found.truncate(limit);
-        found.into_iter().map(|(_, s)| s).collect()
+        let mut tournaments: Vec<(u32, &Tournament)> = self
+            .tournaments
+            .iter()
+            .filter(|(_, t)| t.games > 0 && t.search.contains(&text))
+            .map(|(&id, t)| (id, t))
+            .collect();
+        tournaments.sort_by(|(ia, a), (ib, b)| {
+            (b.year, &b.start)
+                .cmp(&(a.year, &a.start))
+                .then(a.name.cmp(&b.name))
+                .then(ia.cmp(ib))
+        });
+        let players = players
+            .into_iter()
+            .take(limit)
+            .map(|(_, id, p)| DatabaseSuggestionDto {
+                kind: SuggestionKind::Player,
+                id,
+                name: p.display.clone(),
+                detail: p.country.clone(),
+                games: p.games,
+            });
+        let tournaments =
+            tournaments
+                .into_iter()
+                .take(limit)
+                .map(|(id, t)| DatabaseSuggestionDto {
+                    kind: SuggestionKind::Event,
+                    id,
+                    name: t.name.clone(),
+                    detail: if !t.start.is_empty() {
+                        t.start.clone()
+                    } else if t.year > 0 {
+                        t.year.to_string()
+                    } else {
+                        String::new()
+                    },
+                    games: t.games,
+                });
+        players.chain(tournaments).collect()
     }
 
     fn game_moves(&self, g: &GameEntry) -> &[u8] {

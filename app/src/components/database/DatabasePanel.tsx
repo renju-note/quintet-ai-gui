@@ -1,5 +1,18 @@
-import { FolderOpen, LoaderCircle } from "lucide-react";
+import {
+  FolderOpen,
+  Grid3x3,
+  LoaderCircle,
+  SearchX,
+  SlidersHorizontal,
+} from "lucide-react";
+import { MATE_TOGGLE_ON_CLASS } from "@/components/board/BoardControls";
 import { Button } from "@/components/ui/button";
+import { Toggle } from "@/components/ui/toggle";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -21,10 +34,17 @@ import {
   type PointDto,
 } from "@/engine/types";
 import { cn } from "@/lib/utils";
-import { DatabaseConditions } from "./DatabaseConditions";
+import {
+  DatabaseConditions,
+  detailedConditionsSet,
+} from "./DatabaseConditions";
 import { DatabaseTagsInput } from "./DatabaseTagsInput";
 import { Stone } from "./Stone";
-import type { DatabaseFilters } from "./useDatabase";
+import {
+  DEFAULT_DATABASE_FILTERS,
+  filtersAreDefault,
+  type DatabaseFilters,
+} from "./useDatabase";
 
 /** The Database tab's tabs: the games found, or the moves played next. */
 export type DatabaseView = "games" | "stats";
@@ -37,6 +57,9 @@ export interface DatabasePanelProps {
   onChangeFilters: (f: DatabaseFilters) => void;
   /** Up to `limit` players and tournaments whose names hold `text`. */
   onSuggest: (text: string, limit: number) => Promise<DatabaseSuggestionDto[]>;
+  /** Whether the detailed conditions are shown under the search box. */
+  showConditions: boolean;
+  onToggleConditions: (show: boolean) => void;
   /** The search box's input, to focus from the toolbar's Search. */
   searchInputRef?: React.RefObject<HTMLInputElement | null>;
   /** The search's result for the board's position, or for no position. */
@@ -100,17 +123,14 @@ export function DatabasePanel(props: DatabasePanelProps) {
   }
   return (
     <div className="flex flex-col gap-3">
-      <DatabaseTagsInput
-        tags={props.filters.tags}
-        onChangeTags={(tags) => props.onChangeFilters({ ...props.filters, tags })}
-        onSuggest={props.onSuggest}
-        inputRef={props.searchInputRef}
-      />
-      <DatabaseConditions
-        info={info}
-        filters={props.filters}
-        onChangeFilters={props.onChangeFilters}
-      />
+      <SearchBar {...props} />
+      {props.showConditions && (
+        <DatabaseConditions
+          info={info}
+          filters={props.filters}
+          onChangeFilters={props.onChangeFilters}
+        />
+      )}
       <Results {...props} />
     </div>
   );
@@ -178,6 +198,94 @@ function Results(props: DatabasePanelProps) {
           )}
         </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+/** A toggle with a tooltip; the span keeps the tooltip's data-state off the
+ * toggle, whose own data-state="on" colours it. */
+function TooltipToggle({
+  tooltip,
+  ...props
+}: React.ComponentProps<typeof Toggle> & { tooltip: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="flex">
+          <Toggle
+            variant="outline"
+            aria-label={tooltip}
+            {...props}
+            className={cn(MATE_TOGGLE_ON_CLASS, props.className)}
+          />
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{tooltip}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** The search box, between the position's toggle and the buttons of the
+ * detailed conditions and of Reset. */
+function SearchBar(props: DatabasePanelProps) {
+  const f = props.filters;
+  const detailed = detailedConditionsSet(f);
+  return (
+    <div className="flex items-start gap-1.5">
+      <TooltipToggle
+        tooltip={
+          f.usePosition
+            ? "Position: the games that reach the board's position"
+            : "Position: off, the games in any position"
+        }
+        pressed={f.usePosition}
+        onPressedChange={(usePosition) =>
+          props.onChangeFilters({ ...f, usePosition })
+        }
+      >
+        <Grid3x3 />
+      </TooltipToggle>
+      <div className="min-w-0 flex-1">
+        <DatabaseTagsInput
+          tags={f.tags}
+          onChangeTags={(tags) => props.onChangeFilters({ ...f, tags })}
+          onSuggest={props.onSuggest}
+          inputRef={props.searchInputRef}
+        />
+      </div>
+      <TooltipToggle
+        tooltip={
+          props.showConditions
+            ? "Hide the rule, years and result"
+            : "Rule, years and result"
+        }
+        className="relative"
+        pressed={props.showConditions}
+        onPressedChange={props.onToggleConditions}
+      >
+        <SlidersHorizontal />
+        {detailed && !props.showConditions && (
+          // The conditions hidden are set.
+          <span className="absolute top-1 right-1 size-1.5 rounded-full bg-purple-500" />
+        )}
+      </TooltipToggle>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* A span keeps the tooltip while the button is disabled. */}
+          <span className="flex">
+            <Button
+              variant="outline"
+              size="icon"
+              aria-label="Reset the search conditions"
+              disabled={filtersAreDefault(f)}
+              onClick={() => props.onChangeFilters(DEFAULT_DATABASE_FILTERS)}
+            >
+              <SearchX />
+            </Button>
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>Reset the search conditions</TooltipContent>
+      </Tooltip>
     </div>
   );
 }

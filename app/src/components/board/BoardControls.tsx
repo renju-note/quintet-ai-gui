@@ -24,7 +24,6 @@ import {
   Route,
   Save,
   Search,
-  SearchX,
   SkipBack,
   SkipForward,
   SlidersHorizontal,
@@ -130,10 +129,6 @@ export interface DatabaseControls {
   onClose: () => void;
   /** Focuses the search box of the Database tab. */
   onOpenSearch: () => void;
-  /** Conditions other than the defaults are set: Reset is on. */
-  searchSet: boolean;
-  /** Sets the search conditions back to the defaults. */
-  onResetSearch: () => void;
   /** The moves played next are on the board. */
   showMarks: boolean;
   onToggleMarks: () => void;
@@ -174,8 +169,8 @@ export interface BoardControlsProps {
   /** In Mate mode, in `mate`'s place. */
   mateLine: MateLineControls | null;
   /** In the Database tab: the database's menu takes the preset menu's
-   * place, Search Start's, and the next moves' toggle and Reset of the
-   * search conditions the overlay menu's. */
+   * place, Search Start's, and the next moves' toggle the overlay
+   * menu's. */
   database: DatabaseControls | null;
   /** After Start: the engine plays both colours. */
   autoPlaying: boolean;
@@ -767,13 +762,6 @@ export function BoardControls({
                       : "Next moves: not on the board"}
                   </TooltipContent>
                 </Tooltip>
-                <IconButton
-                  label="Reset the search conditions"
-                  disabled={!database.searchSet}
-                  onClick={database.onResetSearch}
-                >
-                  <SearchX />
-                </IconButton>
               </div>
             ) : mate !== null ? (
               <div className="flex items-center gap-1">
