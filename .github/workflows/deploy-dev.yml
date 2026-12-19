@@ -1,7 +1,8 @@
 # Deploys the web build of every push to main to the live channel of the
-# Firebase Hosting project `renju-note-dev` (renju-note-dev.com), so that
+# Firebase Hosting site `renju-note-dev-v2` in the project `renju-note-dev`
+# (v2.renju-note-dev.com; firebase.json's target `app`, .firebaserc), so that
 # main can be tried in a browser before it is released; release.yml deploys
-# releases to renju-note.com. The service account key is the
+# releases to v2.renju-note.com. The service account key is the
 # FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV secret.
 name: deploy-dev
 
@@ -37,9 +38,10 @@ jobs:
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
-      - name: Deploy to renju-note-dev.com
+      - name: Deploy to v2.renju-note-dev.com
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV }}
           projectId: renju-note-dev
+          target: app
           channelId: live

@@ -5,9 +5,10 @@
 # by hand), the builds are uploaded to that tag's release, a draft (release-plz
 # creates it; for a tag pushed by hand it is created here), which is then
 # published, and the web build is deployed to the live channel of the
-# Firebase Hosting project `renju-note` (renju-note.com; the service account
-# key is the FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE secret). A manual run without
-# `tag` builds both without publishing.
+# Firebase Hosting site `renju-note-v2` in the project `renju-note`
+# (v2.renju-note.com; firebase.json's target `app`, .firebaserc; the service
+# account key is the FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE secret). A manual run
+# without `tag` builds both without publishing.
 #
 # The platforms do not wait on one another: a failed desktop build cancels
 # neither the other builds nor the web deployment, and the release is
@@ -139,12 +140,13 @@ jobs:
       - run: node scripts/fetch-engine.mjs --wasm-only
       - run: pnpm --dir app install --frozen-lockfile
       - run: pnpm --dir app build
-      - name: Deploy to renju-note.com
+      - name: Deploy to v2.renju-note.com
         if: needs.prepare.outputs.release-id != ''
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE }}
           projectId: renju-note
+          target: app
           channelId: live
 
   # Waits for every desktop build, but publishes even if some failed, as long
