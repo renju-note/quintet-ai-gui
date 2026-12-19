@@ -8,14 +8,14 @@
     "renju-note": {
       "hosting": {
         "app": [
-          "renju-note-v2"
+          "v2-renju-note"
         ]
       }
     },
     "renju-note-dev": {
       "hosting": {
         "app": [
-          "renju-note-dev-v2"
+          "v2-renju-note-dev"
         ]
       }
     }

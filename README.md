@@ -73,7 +73,7 @@ Run the **Release-plz** workflow by hand on `main` (Actions → Release-plz → 
 
 ## Hosting
 
-The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `renju-note-v2` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `renju-note-dev-v2` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`. Each workflow reads its project's service account key from a repository secret, `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE` and `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV`.
+The web build is served by Firebase Hosting ([`firebase.json`](firebase.json)), from a site of its own next to v1's in each of v1's projects; [`.firebaserc`](.firebaserc) maps the deploy target `app` to them. The site `v2-renju-note` of the project `renju-note` serves v2.renju-note.com and is deployed by the `release` workflow, and the site `v2-renju-note-dev` of `renju-note-dev` serves v2.renju-note-dev.com and is deployed by the `deploy-dev` workflow on every push to `main`. Each workflow reads its project's service account key from a repository secret, `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE` and `FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE_DEV`.
 
 ## License
 

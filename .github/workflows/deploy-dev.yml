@@ -1,5 +1,5 @@
 # Deploys the web build of every push to main to the live channel of the
-# Firebase Hosting site `renju-note-dev-v2` in the project `renju-note-dev`
+# Firebase Hosting site `v2-renju-note-dev` in the project `renju-note-dev`
 # (v2.renju-note-dev.com; firebase.json's target `app`, .firebaserc), so that
 # main can be tried in a browser before it is released; release.yml deploys
 # releases to v2.renju-note.com. The service account key is the

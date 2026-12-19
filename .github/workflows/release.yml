@@ -5,7 +5,7 @@
 # by hand), the builds are uploaded to that tag's release, a draft (release-plz
 # creates it; for a tag pushed by hand it is created here), which is then
 # published, and the web build is deployed to the live channel of the
-# Firebase Hosting site `renju-note-v2` in the project `renju-note`
+# Firebase Hosting site `v2-renju-note` in the project `renju-note`
 # (v2.renju-note.com; firebase.json's target `app`, .firebaserc; the service
 # account key is the FIREBASE_SERVICE_ACCOUNT_RENJU_NOTE secret). A manual run
 # without `tag` builds both without publishing.
