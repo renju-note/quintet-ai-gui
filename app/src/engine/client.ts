@@ -71,8 +71,8 @@ export interface EngineClient {
    * database, in place of any other. */
   loadDatabase(bytes: ArrayBuffer): Promise<DatabaseInfoDto>;
   searchDatabase(query: DatabaseQueryDto): Promise<DatabaseSearchDto>;
-  /** The database's game at `index`, turned to the orientation of
-   * `position` when given. */
+  /** The database's game at `index`, in its own orientation; shown at
+   * the ply of `position` when given and reached. */
   databaseGame(
     index: number,
     position: PointDto[] | null,

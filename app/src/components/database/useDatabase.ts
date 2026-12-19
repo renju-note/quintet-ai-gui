@@ -61,8 +61,7 @@ export interface DatabaseState {
   result: DatabaseSearchDto | null;
   resultKey: string | null;
   searching: boolean;
-  /** The position searched for, in the result's orientation: what a game
-   * found is turned to. */
+  /** The position searched for, in the result's orientation. */
   position: PointDto[] | null;
   open: () => void;
   openFile: (file: File) => Promise<void>;

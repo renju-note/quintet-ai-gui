@@ -199,13 +199,15 @@ pub struct DatabaseGameRowDto {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseGameDto {
+    /// Its row, with `next` in the game's own orientation.
     pub row: DatabaseGameRowDto,
     /// What the game is called on screen.
     pub label: String,
-    /// Its moves, turned to the orientation of the position asked with;
-    /// up to its first illegal move, if it has one.
+    /// Its moves, in the game's own orientation as recorded; up to its
+    /// first illegal move, if it has one.
     pub moves: Vec<PointDto>,
-    /// Where to show it: the ply of the position asked with, else the end.
+    /// Where to show it: the ply of the position asked with, if the game
+    /// reaches it in any orientation, else the end.
     pub ply: usize,
     /// The first illegal move's number, when the moves stop before it.
     pub illegal_at: Option<usize>,
@@ -493,8 +495,8 @@ impl Database {
             .unwrap_or_else(|| format!("#{id}"))
     }
 
-    /// The game at `index`, turned to the orientation of `position` if it
-    /// reaches that position.
+    /// The game at `index`, in its own orientation as recorded; shown at
+    /// the ply of `position` if it reaches that position.
     pub fn game(
         &self,
         index: u32,
@@ -506,26 +508,11 @@ impl Database {
             .ok_or_else(|| format!("no game {index} in the database"))?;
         let moves = self.game_moves(g);
         let target = position.map(position_hashes).transpose()?;
-        let (s, ply) = match &target {
-            Some(t) => match position::orientation(moves, t) {
-                Some(s) => (s, t.stones),
-                None => (0, moves.len()),
-            },
-            None => (0, moves.len()),
-        };
-        // Then turned, if the position's own symmetries allow, so that the
-        // next move is where the search shows it.
-        let t = match moves.get(ply).filter(|_| target.is_some()) {
-            Some(&m) => {
-                let symmetries = position::stabilizer(&position_codes(position));
-                position::representative(&symmetries, position::transform(s, m), ply % 2 == 0).0
-            }
-            None => 0,
-        };
-        let points: Vec<Point> = moves
-            .iter()
-            .map(|&m| code_point(position::transform(t, position::transform(s, m))))
-            .collect();
+        let reached = target
+            .as_ref()
+            .filter(|t| position::orientation(moves, t).is_some());
+        let ply = reached.map_or(moves.len(), |t| t.stones);
+        let points: Vec<Point> = moves.iter().map(|&m| code_point(m)).collect();
         // Up to the first move the rules refuse: Black's forbidden moves in
         // a game of Gomoku's rules, or a move after a five.
         let mut game = Game::new();
@@ -541,7 +528,7 @@ impl Database {
         let mut row = self.row(index);
         row.next = points
             .get(ply)
-            .filter(|_| target.is_some())
+            .filter(|_| reached.is_some())
             .map(|&p| p.into());
         let label = format!(
             "{} vs {}, {}{}",
